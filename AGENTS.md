@@ -18,21 +18,33 @@ Chạy `make check` ở thư mục gốc và sửa cho tới khi qua. Lệnh nà
 - Thêm thư viện bằng `npx expo install <tên>`, không dùng `npm install`.
 - Thư viện có code native hoặc thay đổi `app.json` cần build lại (`make ios-sim`). Thư mục `app/ios` là tự sinh, không sửa tay và không commit.
 - Màn hình nằm trong `app/src/app/` (mỗi file là một route). Component, hook, hàm tiện ích để ngoài thư mục đó: `src/components`, `src/hooks`, `src/lib`.
-- Gọi backend qua `src/lib/api.ts`. Không gọi thẳng nhà cung cấp AI từ app và không đặt API key trong app.
+- Gọi backend qua `src/lib/api/` (mỗi nhóm endpoint một file, kiểu dữ liệu ở `src/types/api.ts`). Không gọi thẳng nhà cung cấp AI từ app và không đặt API key trong app.
+- Mã đăng nhập của máy chỉ lưu trong SecureStore (`src/lib/session.tsx`), không lưu trong AsyncStorage. Ảnh của gia đình tải kèm header đăng nhập và không ghi xuống đĩa.
+- Không viết cứng "mẹ", "con" trong chữ hay câu đọc to: lấy cách xưng hô của gia đình từ `useTitles()`.
 - Màu, khoảng cách, font lấy từ `src/constants/theme.ts`; không viết mã màu rải rác trong component.
-- Đã cài sẵn: chụp/chọn ảnh, thu nhỏ ảnh, nhận dạng giọng nói, đọc văn bản thành giọng nói, thông báo cục bộ, AsyncStorage, haptics, Reanimated, Skia, linear gradient, glass effect, font Be Vietnam Pro.
+- Đã cài sẵn: chụp/chọn ảnh, thu nhỏ ảnh, nhận dạng giọng nói, đọc văn bản thành giọng nói, thông báo (đẩy và nhắc giờ), SecureStore, AsyncStorage, haptics, Reanimated, Skia, linear gradient, glass effect, font Be Vietnam Pro.
 - Chữ hiển thị cho người dùng viết bằng tiếng Việt.
 
 ## Backend (`backend/`)
 
 - Chạy lệnh Python qua môi trường ảo: `backend/.venv/bin/python`, `backend/.venv/bin/pytest`.
-- Cấu hình đọc từ `backend/.env` qua `src/config.py`. Thêm biến mới thì thêm vào `Settings` và `backend/.env.example`. Không đọc `os.environ` trực tiếp.
-- Tạo model qua `src/services/llm.py`. Tên model bắt đầu bằng `gemini` dùng Google, bắt đầu bằng `claude` dùng Anthropic, còn lại dùng OpenAI; model dự phòng khai báo ở `LLM_FALLBACK_MODELS`.
-- Agent: prompt ở `src/agents/prompts.py`, tool ở `src/agents/tools/` (đăng ký trong `TOOLS`), luồng ở `src/agents/graph.py`.
-- Endpoint ở `src/api/routes.py`, schema ở `src/models/schemas.py`. Kiểm tra dữ liệu vào bằng Pydantic.
-- Mỗi tool và endpoint mới cần test trong `backend/tests/`. Test dùng LLM giả trong `tests/conftest.py`; không gọi API thật trong test.
-- Lỗi phải được log đầy đủ ở server; chỉ trả chi tiết lỗi cho client khi `APP_ENV=development`.
-- Thêm thư viện: ghi vào `requirements.txt` rồi `make -C backend install`.
+- Cấu trúc (lớp dưới không import lớp trên):
+  - `src/core/`: cấu hình, bảo mật, log, middleware, giới hạn lượt. Không phụ thuộc phần nào khác.
+  - `src/db/`: model SQLAlchemy (`models.py`) và phiên. Migration ở `migrations/` (Alembic).
+  - `src/knowledge/`: kiến thức lừa đảo (`scams.py`, một nguồn cho bộ luật, prompt và app) và prompt.
+  - `src/services/`: nghiệp vụ. `src/services/analysis/` là bộ phân tích: luật, LLM, luật an toàn.
+  - `src/schemas/`: Pydantic cho dữ liệu vào/ra API.
+  - `src/api/routes/`: endpoint. `src/api/deps.py`: xác thực, phân quyền theo vai, giới hạn lượt.
+  - `src/container.py` tạo dịch vụ dùng chung; `src/worker.py` là tiến trình nền gửi cảnh báo.
+- Cấu hình đọc từ `backend/.env` qua `src/core/config.py`. Thêm biến mới thì thêm vào `Settings` và `backend/.env.example`. Không đọc `os.environ` trực tiếp.
+- Mọi endpoint (trừ tạo gia đình, ghép máy, health) cần token. Lấy gia đình và vai từ `AuthDep`/`ChildDep`; không bao giờ nhận `family_id` từ client. Mọi truy vấn lọc theo `auth.family.id`; dữ liệu nhà khác trả 404.
+- Sửa `src/db/models.py` thì tạo migration (`make -C backend migration m="mo ta"`) và đọc lại file sinh ra. `tests/test_migrations.py` đỏ nếu quên.
+- Phân tích mặc định bằng luật (`ANALYZER=rules`), không gửi dữ liệu cho dịch vụ AI nào. Chế độ `llm`: tạo model qua `src/services/llm.py` (tên bắt đầu `gemini` dùng Google, `claude` dùng Anthropic, còn lại OpenAI hoặc API tương thích qua `LLM_BASE_URL`); kết quả của model luôn đi qua `src/services/analysis/guardrails.py`.
+- Thêm kịch bản lừa đảo: sửa `src/knowledge/scams.py` và thêm câu mẫu vào `tests/services/test_rules.py`.
+- Báo cho người nhà đi qua hàng đợi `alert_deliveries` (`src/services/alerts.py`); không gọi push hay Telegram thẳng trong request.
+- Endpoint mới cần test trong `backend/tests/api/`, dịch vụ mới trong `backend/tests/services/`. Test dùng bản giả cho push, Telegram, LLM; không gọi API thật. `make -C backend test-postgres` chạy lại toàn bộ trên Postgres thật (cần Docker).
+- Lỗi phải được log đầy đủ ở server; chỉ trả chi tiết lỗi cho client khi `APP_ENV=development`. Lỗi nghiệp vụ dùng `AppError` với câu tiếng Việt an toàn để hiện cho người dùng.
+- Thêm thư viện: ghi vào `requirements.txt` (chạy server) hoặc `requirements-dev.txt` (dev, test) với phiên bản cố định, rồi `make -C backend install`.
 
 ## Quy tắc chung
 
