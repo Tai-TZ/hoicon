@@ -1,0 +1,35 @@
+# Chạy backend giống môi trường thật trên máy mình: Postgres + API.
+#   docker compose up --build
+# Rồi mở http://localhost:8000/health
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: hoicon
+      POSTGRES_PASSWORD: hoicon
+      POSTGRES_DB: hoicon
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hoicon -d hoicon"]
+      interval: 3s
+      retries: 20
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://hoicon:hoicon@db:5432/hoicon
+      # Chỉ dùng trên máy mình. Production phải tự tạo khoá: openssl rand -hex 32
+      SECRET_KEY: local-compose-secret-key-not-for-production-0000
+      APP_ENV: production
+    volumes:
+      - files:/app/data
+
+volumes:
+  db-data:
+  files:

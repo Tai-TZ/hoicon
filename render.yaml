@@ -1,6 +1,10 @@
-# Cấu hình deploy backend lên Render (Blueprint).
-# Trên Render: New → Blueprint → chọn repo này. Các biến "sync: false" là bí mật,
-# Render sẽ hỏi giá trị khi tạo; không ghi giá trị thật vào file này.
+# Triển khai backend lên Render (Blueprint): New → Blueprint → chọn repo này.
+# Các biến "sync: false" là bí mật, Render hỏi giá trị khi tạo; không ghi giá trị thật vào file này.
+#
+# Gói free của Render: web ngủ sau 15 phút không có request (cảnh báo bị chậm), Postgres free hết hạn sau 30 ngày,
+# và ổ đĩa bị xoá mỗi lần deploy (mất ảnh). Chỉ dùng để thử. Khi có người dùng thật:
+#   - đổi `plan` của web và database sang gói trả phí,
+#   - thêm ổ đĩa bền cho ảnh (bỏ chú thích khối `disk` bên dưới).
 services:
   - type: web
     name: hoicon-api
@@ -10,24 +14,34 @@ services:
     branch: main
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
-    healthCheckPath: /health
+    healthCheckPath: /health/ready
     autoDeploy: true
+    # disk:
+    #   name: hoicon-files
+    #   mountPath: /app/data
+    #   sizeGB: 1
     envVars:
-      - key: LLM_MODEL
-        value: claude-sonnet-5-5
-      - key: LLM_FALLBACK_MODELS
-        value: claude-haiku-5-5,gemini-3.5-flash-lite,gemini-3.1-flash-lite
-      - key: LLM_STAGGER_SECONDS
-        value: "5"
-      - key: LLM_LIGHT_MODEL
-        value: claude-haiku-5-5
-      - key: CORS_ORIGINS
+      - key: DATABASE_URL
+        fromDatabase:
+          name: hoicon-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      # Container chỉ nhận request qua proxy của Render, nên tin địa chỉ IP thật trong X-Forwarded-For.
+      - key: FORWARDED_ALLOW_IPS
         value: "*"
-      - key: ANTHROPIC_API_KEY
-        sync: false
-      - key: GOOGLE_API_KEY
+      - key: ANALYZER
+        value: rules
+      - key: EXPO_ACCESS_TOKEN
         sync: false
       - key: TELEGRAM_BOT_TOKEN
         sync: false
-      - key: TELEGRAM_CHAT_ID
+      - key: TELEGRAM_BOT_USERNAME
         sync: false
+
+databases:
+  - name: hoicon-db
+    plan: free
+    region: singapore
+    databaseName: hoicon
+    postgresMajorVersion: "17"

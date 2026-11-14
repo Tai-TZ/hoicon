@@ -1,20 +1,8 @@
-.git
-.gitignore
-.env
-.venv
-__pycache__
-*.pyc
-.pytest_cache
-.ruff_cache
-docs/
-eval/
-*.md
+# Chỉ đưa vào image những gì Dockerfile COPY; mọi thứ khác (bí mật, dữ liệu, test) ở lại ngoài.
+*
 !requirements.txt
-.dockerignore
-Dockerfile
-docker-compose.yml
-tests/
-pytest.ini
-ruff.toml
-Makefile
-data/
+!alembic.ini
+!migrations/
+!src/
+**/__pycache__
+**/*.pyc
