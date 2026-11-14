@@ -1,0 +1,119 @@
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { Page, TabHeader } from '@/components/child/page';
+import { LoadingDots } from '@/components/loading';
+import { Card, Chip, Icon, SmallButton, Txt } from '@/components/ui';
+import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { useTitles } from '@/hooks/use-titles';
+import { errorMessage, listPrescriptions } from '@/lib/api';
+import { shortDate } from '@/lib/format';
+import type { Prescription } from '@/types/api';
+
+/** Thẻ "Tủ thuốc": các đơn thuốc của bố mẹ. Đơn Hỏi Con đọc từ ảnh cần con kiểm tra trước khi máy nhắc. */
+export default function MedicineTab() {
+  const router = useRouter();
+  const t = useTitles();
+  const [list, setList] = useState<Prescription[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const prescriptions = await listPrescriptions();
+      // Đơn chờ kiểm tra lên trước.
+      setList([...prescriptions].sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending')));
+      setError(null);
+    } catch (e) {
+      setError(errorMessage(e, 'Chưa tải được tủ thuốc.'));
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load().catch(() => undefined);
+    }, [load]),
+  );
+
+  const refresh = () => {
+    setRefreshing(true);
+    load().finally(() => setRefreshing(false));
+  };
+
+  const openNew = () => router.push({ pathname: '/child/prescription/[id]', params: { id: 'new' } });
+
+  return (
+    <Page
+      tab
+      refreshing={refreshing}
+      onRefresh={refresh}
+      header={<TabHeader title="Tủ thuốc" subtitle={`Thuốc ${t.parent} đang dùng`} right={<SmallButton label="Thêm" icon="plus" onPress={openNew} />} />}>
+      <Txt size={FontSize.small} color={Colors.textMuted}>
+        Đơn đang dùng được nhắc trên máy của {t.parent} đúng giờ mỗi ngày. Lịch chỉ để nhắc, không thay lời dặn của bác sĩ.
+      </Txt>
+      {!!error && (
+        <Txt size={FontSize.small} color={Colors.dangerText}>
+          {error}
+        </Txt>
+      )}
+      {list === null && !error && <LoadingDots />}
+      {list?.length === 0 && (
+        <Card>
+          <Txt weight="bold">Chưa có đơn thuốc nào</Txt>
+          <Txt color={Colors.textMuted}>
+            Thêm đơn để máy của {t.parent} nhắc uống thuốc. {t.Parent} chụp đơn thuốc gửi Hỏi Con thì đơn cũng hiện ở đây.
+          </Txt>
+          <SmallButton label="Thêm đơn thuốc" icon="plus" tone="primary" onPress={openNew} />
+        </Card>
+      )}
+      {list?.map((prescription) => (
+        <PrescriptionCard
+          key={prescription.id}
+          prescription={prescription}
+          onPress={() => router.push({ pathname: '/child/prescription/[id]', params: { id: prescription.id } })}
+        />
+      ))}
+    </Page>
+  );
+}
+
+function PrescriptionCard({ prescription, onPress }: { prescription: Prescription; onPress: () => void }) {
+  const unsure = prescription.items.filter((item) => item.needs_review).length;
+  const pending = prescription.status === 'pending';
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${prescription.title}. Bấm để sửa`} onPress={onPress}>
+      <Card color={pending ? Colors.warnSoft : Colors.surface}>
+        <View style={styles.head}>
+          <Txt size={FontSize.sub} weight="bold" style={styles.flex}>
+            {prescription.title}
+          </Txt>
+          <Icon name="chevron" size={16} color={Colors.primary} />
+        </View>
+        <View style={styles.chips}>
+          {pending ? (
+            <Chip label="Chờ kiểm tra" icon="eye" color={Colors.warnText} border={Colors.warn} />
+          ) : (
+            <Chip label="Đang nhắc" icon="bell" color={Colors.primary} border={Colors.primary} />
+          )}
+          {prescription.source === 'ai' && <Chip label={`Đọc từ ảnh ${shortDate(prescription.created_at)}`} icon="photo" />}
+          {unsure > 0 && <Chip label={`${unsure} thuốc cần xem lại`} icon="warning" color={Colors.warnText} />}
+        </View>
+        {prescription.items.map((item) => (
+          <Txt key={item.id} size={FontSize.small}>
+            <Txt size={FontSize.small} weight="bold">
+              {[item.drug, item.dose].filter(Boolean).join(' ')}
+            </Txt>
+            {item.times.length ? ` — ${item.times.join(', ')}` : ' — chưa có giờ uống'}
+          </Txt>
+        ))}
+      </Card>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  flex: { flex: 1 },
+});

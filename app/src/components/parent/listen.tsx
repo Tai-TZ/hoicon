@@ -6,19 +6,21 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { SonAvatar } from '@/components/son-avatar';
 import { BigButton, Txt } from '@/components/ui';
 import { Colors, Fonts, FontSize, Spacing } from '@/constants/theme';
+import { useTitles } from '@/hooks/use-titles';
 import { stopSpeaking } from '@/lib/speak';
 
-// Mẹ nói xong thì tự gửi sau vài giây, không bắt mẹ tìm nút Gửi.
+// Bố mẹ nói xong thì tự gửi sau vài giây, không bắt tìm nút Gửi.
 const AUTO_SEND_SECONDS = 3;
 
 /** Nút Nói: giọng nói thành chữ ngay trên máy, chữ hiện dần; nói xong tự gửi cho agent. */
 export function ListenView({ onSend, onCancel }: { onSend: (text: string) => void; onCancel: () => void }) {
+  const t = useTitles();
   const [transcript, setTranscript] = useState('');
   const [listening, setListening] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [countdown, setCountdown] = useState<number | null>(null);
-  // Mẹ đã chạm vào ô chữ để sửa: không tự gửi nữa, chờ mẹ bấm Gửi.
+  // Đã chạm vào ô chữ để sửa: không tự gửi nữa, chờ bấm Gửi.
   const edited = useRef(false);
   const heard = useRef('');
 
@@ -29,13 +31,13 @@ export function ListenView({ onSend, onCancel }: { onSend: (text: string) => voi
       .then((permission) => {
         if (cancelled) return;
         if (!permission.granted) {
-          setProblem('Máy chưa cho con nghe. Mẹ nhờ con bật micro nhé.');
+          setProblem(`Máy chưa cho ${t.child} nghe. ${t.Parent} nhờ ${t.child} bật micro nhé.`);
           return;
         }
         ExpoSpeechRecognitionModule.start({
           lang: 'vi-VN',
           interimResults: true,
-          // Không nghe liên tục: mẹ ngừng nói thì máy tự dừng nghe và gửi.
+          // Không nghe liên tục: ngừng nói thì máy tự dừng nghe và gửi.
           continuous: false,
           iosCategory: {
             category: 'playAndRecord',
@@ -45,13 +47,13 @@ export function ListenView({ onSend, onCancel }: { onSend: (text: string) => voi
         });
       })
       .catch(() => {
-        if (!cancelled) setProblem('Con chưa nghe được. Mẹ bấm Nói lại nhé.');
+        if (!cancelled) setProblem(`${t.Child} chưa nghe được. ${t.Parent} bấm Nói lại nhé.`);
       });
     return () => {
       cancelled = true;
       ExpoSpeechRecognitionModule.abort();
     };
-  }, [attempt]);
+  }, [attempt, t.child, t.Child, t.Parent]);
 
   useSpeechRecognitionEvent('start', () => {
     setListening(true);
@@ -60,7 +62,7 @@ export function ListenView({ onSend, onCancel }: { onSend: (text: string) => voi
   useSpeechRecognitionEvent('end', () => {
     setListening(false);
     if (heard.current.trim() && !edited.current) setCountdown(AUTO_SEND_SECONDS);
-    else if (!heard.current.trim()) setProblem((p) => p ?? 'Con chưa nghe thấy. Mẹ bấm Nói lại, nói to hơn chút nhé.');
+    else if (!heard.current.trim()) setProblem((p) => p ?? `${t.Child} chưa nghe thấy. ${t.Parent} bấm Nói lại, nói to hơn chút nhé.`);
   });
   useSpeechRecognitionEvent('result', (event) => {
     const text = event.results[0]?.transcript;
@@ -75,8 +77,8 @@ export function ListenView({ onSend, onCancel }: { onSend: (text: string) => voi
     if (event.error === 'aborted' || event.error === 'no-speech') return;
     setProblem(
       event.error === 'service-not-allowed' || event.error === 'language-not-supported'
-        ? 'Máy này chưa nghe được tiếng Việt. Mẹ gõ vào ô dưới, hoặc gọi con nhé.'
-        : 'Con chưa nghe rõ. Mẹ bấm Nói lại nhé.',
+        ? `Máy này chưa nghe được tiếng Việt. ${t.Parent} gõ vào ô dưới, hoặc gọi ${t.child} nhé.`
+        : `${t.Child} chưa nghe rõ. ${t.Parent} bấm Nói lại nhé.`,
     );
   });
 
@@ -97,14 +99,14 @@ export function ListenView({ onSend, onCancel }: { onSend: (text: string) => voi
     setCountdown(null);
   };
 
-  // Một dòng trạng thái duy nhất nói mẹ cần làm gì tiếp; không dùng màu đỏ để mẹ khỏi nghĩ mình làm sai.
+  // Một dòng trạng thái duy nhất nói cần làm gì tiếp; không dùng màu đỏ để bố mẹ khỏi nghĩ mình làm sai.
   const status = listening
-    ? 'Con đang nghe mẹ…'
+    ? `${t.Child} đang nghe ${t.parent}…`
     : countdown !== null
-      ? `Con xem ngay sau ${countdown} giây…`
+      ? `${t.Child} xem ngay sau ${countdown} giây…`
       : text
-        ? 'Mẹ bấm Gửi để con xem nhé'
-        : (problem ?? 'Mẹ bấm Nói lại để nói nhé');
+        ? `${t.Parent} bấm Gửi để ${t.child} xem nhé`
+        : (problem ?? `${t.Parent} bấm Nói lại để nói nhé`);
 
   const restart = () => {
     edited.current = false;
@@ -117,7 +119,7 @@ export function ListenView({ onSend, onCancel }: { onSend: (text: string) => voi
 
   return (
     <View style={styles.root}>
-      {/* Theo bản mẫu: dòng trạng thái nhỏ, nhân vật ở giữa, lời mẹ nói hiện to bên dưới, không khung. */}
+      {/* Theo bản mẫu: dòng trạng thái nhỏ, nhân vật ở giữa, lời bố mẹ nói hiện to bên dưới, không khung. */}
       <View style={styles.top}>
         <Txt size={FontSize.parentBody} color={Colors.hint} center>
           {status}
@@ -137,17 +139,17 @@ export function ListenView({ onSend, onCancel }: { onSend: (text: string) => voi
         }}
         multiline
         maxFontSizeMultiplier={1.15}
-        placeholder={listening ? 'Mẹ cứ nói, nói xong con tự xem…' : 'Mẹ cần hỏi gì cứ nói nhé'}
+        placeholder={listening ? `${t.Parent} cứ nói, nói xong ${t.child} tự xem…` : `${t.Parent} cần hỏi gì cứ nói nhé`}
         placeholderTextColor={Colors.hint}
         style={styles.transcript}
       />
 
       <View style={styles.buttons}>
-        {/* Chưa có chữ thì không hiện nút Gửi: ít nút hơn, mẹ đỡ phải chọn. */}
+        {/* Chưa có chữ thì không hiện nút Gửi: ít nút hơn, đỡ phải chọn. */}
         {text ? (
           <BigButton
             label={countdown !== null ? 'Gửi ngay' : 'Gửi'}
-            icon="paperplane.fill"
+            icon="send"
             height={100}
             fontSize={32}
             onPress={() => {
@@ -157,10 +159,10 @@ export function ListenView({ onSend, onCancel }: { onSend: (text: string) => voi
             }}
           />
         ) : (
-          !listening && <BigButton label="Nói lại" icon="mic.fill" tone="coral" height={100} fontSize={32} onPress={restart} />
+          !listening && <BigButton label="Nói lại" icon="mic" tone="coral" height={100} fontSize={32} onPress={restart} />
         )}
         <View style={styles.row}>
-          {!!text && <BigButton label="Nói lại" icon="mic.fill" tone="coral" height={80} disabled={listening} style={styles.half} onPress={restart} />}
+          {!!text && <BigButton label="Nói lại" icon="mic" tone="coral" height={80} disabled={listening} style={styles.half} onPress={restart} />}
           <BigButton label="Quay lại" tone="paper" height={80} style={styles.half} onPress={onCancel} />
         </View>
       </View>

@@ -1,55 +1,49 @@
 import { Redirect } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LoadingScreen } from '@/components/loading';
 import { SonAvatar } from '@/components/son-avatar';
 import { BigButton, Txt } from '@/components/ui';
-import { Colors, FontSize, Spacing } from '@/constants/theme';
-import { getRole, setRole } from '@/lib/role';
-import type { Role } from '@/types/hoicon';
+import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
+import { useSession } from '@/lib/session';
 
-/** Lần đầu mở: chọn vai. Đã chọn rồi thì vào thẳng vai đó (đóng hẳn app mở lại vẫn nhớ). */
-export default function RolePicker() {
-  const [role, setRoleState] = useState<Role | null | 'loading'>('loading');
+/** Điểm vào: đưa máy tới đúng chỗ theo phiên đăng nhập đã lưu. */
+export default function Index() {
+  const { status, member, refresh } = useSession();
+  const [retrying, setRetrying] = useState(false);
 
-  useEffect(() => {
-    getRole()
-      .then(setRoleState)
-      .catch(() => setRoleState(null));
-  }, []);
+  if (status === 'loading' || retrying) return <LoadingScreen />;
+  if (status === 'signedOut') return <Redirect href="/welcome" />;
+  if (status === 'signedIn' && member) return <Redirect href={member.role === 'parent' ? '/parent' : '/child'} />;
 
-  if (role === 'loading') return <LoadingScreen />;
-  if (role === 'parent') return <Redirect href="/parent" />;
-  if (role === 'child') return <Redirect href="/child" />;
-
-  const choose = (next: Role) => {
-    setRole(next).catch(() => undefined);
-    setRoleState(next);
-  };
-
+  // Có khoá nhưng lần đầu mở đã mất mạng: chưa biết là ai trong gia đình.
   return (
     <SafeAreaView style={styles.screen}>
-      <View style={styles.top}>
+      <View style={styles.center}>
         <SonAvatar size={170} />
-        <Txt size={44} weight="bold">
-          Hỏi Con
+        <Txt size={FontSize.heading} weight="bold" center>
+          Chưa kết nối được
         </Txt>
         <Txt size={FontSize.parentBody} color={Colors.textMuted} center>
-          Khi bố mẹ không chắc, con luôn ở đó.
+          Kiểm tra wifi hoặc 4G rồi bấm Thử lại nhé.
         </Txt>
       </View>
-      <View style={styles.buttons}>
-        <BigButton label="Tôi là bố mẹ" icon="figure.2" height={110} fontSize={FontSize.parentLarge} onPress={() => choose('parent')} />
-        <BigButton label="Tôi là con" icon="person.fill" tone="paper" height={110} fontSize={FontSize.parentLarge} onPress={() => choose('child')} />
-      </View>
+      <BigButton
+        label="Thử lại"
+        icon="retry"
+        height={Touch.parentMain}
+        onPress={() => {
+          setRetrying(true);
+          refresh().finally(() => setRetrying(false));
+        }}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.bg, padding: Spacing.four },
-  top: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.two },
-  buttons: { gap: Spacing.four, paddingBottom: Spacing.four },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.three },
 });

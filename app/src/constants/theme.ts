@@ -1,7 +1,7 @@
 /** Phong cách đã chốt: giấy kem, nét mực, in riso hai màu (xanh ngọc + cam san hô). */
 import type { ViewStyle } from 'react-native';
 
-import type { Risk } from '@/types/hoicon';
+import type { Risk } from '@/types/api';
 
 export const Colors = {
   bg: '#FBF6EE',
@@ -26,6 +26,9 @@ export const Colors = {
   hint: '#8E8780',
   line: '#D9D3C8',
   overlay: 'rgba(29, 43, 58, 0.55)',
+  // Màu da của nhân vật người con (chỉ dùng trong hình vẽ).
+  skin: '#FFD8BE',
+  skinBg: '#FFE9D6',
 } as const;
 
 export const Fonts = {
@@ -52,18 +55,28 @@ export const FontSize = {
   parentLarge: 26,
   heading: 28,
   title: 36,
+  // Giờ uống thuốc, tên app ở màn hình chào.
+  display: 44,
+  // Mã ghép máy và phím số cho người lớn tuổi.
+  code: 56,
 } as const;
 
-export const Radius = { card: 28, button: 999, pill: 999 } as const;
+/** Chiều cao tối thiểu của vùng bấm. Máy bố mẹ dùng cỡ lớn vì tay hay run, mắt kém. */
+export const Touch = {
+  min: 48,
+  child: 52,
+  parent: 76,
+  parentMain: 96,
+} as const;
 
-/** Khung mềm theo bản mẫu đã chốt: viền mảnh màu giấy sẫm, bo tròn, không bóng. Tham số giữ lại cho tương thích. */
-export function riso(_accent: string = Colors.primary): ViewStyle {
-  return {
-    borderWidth: 1.5,
-    borderColor: Colors.line,
-    borderRadius: Radius.card,
-  };
-}
+export const Radius = { card: 28, field: 16, button: 999, pill: 999 } as const;
+
+/** Khung mềm theo bản mẫu đã chốt: viền mảnh màu giấy sẫm, bo tròn, không bóng. */
+export const frame: ViewStyle = {
+  borderWidth: 1.5,
+  borderColor: Colors.line,
+  borderRadius: Radius.card,
+};
 
 export const RiskTheme: Record<Risk, { label: string; solid: string; soft: string; text: string }> = {
   red: { label: 'NGUY HIỂM', solid: Colors.danger, soft: Colors.dangerSoft, text: Colors.dangerText },

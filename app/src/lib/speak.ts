@@ -2,7 +2,7 @@ import * as Speech from 'expo-speech';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { Linking, Platform } from 'react-native';
 
-import { requestSpeech } from '@/lib/api';
+import { ApiError, requestSpeech } from '@/lib/api';
 
 /**
  * Cho tiếng đọc ra loa ngoài kể cả khi máy gạt im lặng, và không bị chuyển sang loa nghe
@@ -60,7 +60,7 @@ function loadAudio(): AudioLib | null {
   return audioLib;
 }
 
-// Câu đầu ngắn để mẹ nghe được sớm; phần còn lại tạo song song và phát nối tiếp.
+// Câu đầu ngắn để bố mẹ nghe được sớm; phần còn lại tạo song song và phát nối tiếp.
 const FIRST_PART_CHARS = 60;
 const FIRST_PART_TIMEOUT_MS = 9_000;
 const REST_TIMEOUT_MS = 25_000;
@@ -78,6 +78,17 @@ function splitForSpeech(text: string): string[] {
 // Mỗi lần gọi say() hoặc stopSpeaking() tăng số này; việc đọc cũ thấy số đổi thì tự dừng.
 let turn = 0;
 let player: Player | null = null;
+
+// Máy chủ tắt giọng tự nhiên (mặc định) hoặc từ chối: dùng giọng của máy một lúc, không hỏi lại mỗi câu
+// để câu đầu được đọc ngay.
+const NATURAL_VOICE_RETRY_MS = 10 * 60 * 1000;
+let naturalVoiceOffUntil = 0;
+
+function noteSpeechError(error: unknown): void {
+  if (error instanceof ApiError && ['unavailable', 'forbidden', 'rate_limited'].includes(error.kind)) {
+    naturalVoiceOffUntil = Date.now() + NATURAL_VOICE_RETRY_MS;
+  }
+}
 
 function stopPlayer(): void {
   const current = player;
@@ -125,14 +136,14 @@ export function say(text: string): void {
   const mine = ++turn;
   stopPlayer();
   const audio = loadAudio();
-  if (!audio) {
+  if (!audio || Date.now() < naturalVoiceOffUntil) {
     sayOnDevice(text);
     return;
   }
   Speech.stop().catch(() => undefined);
   const parts = splitForSpeech(text);
   const urls = parts.map((part, index) => requestSpeech(part, index === 0 ? FIRST_PART_TIMEOUT_MS : REST_TIMEOUT_MS));
-  urls.forEach((url) => url.catch(() => undefined));
+  urls.forEach((url) => url.catch(noteSpeechError));
 
   (async () => {
     for (let index = 0; index < parts.length; index++) {

@@ -15,8 +15,8 @@ export type AvatarMood = 'idle' | 'listening' | 'thinking';
  */
 
 const INK = Colors.text;
-const SKIN = '#FFD8BE';
-const SKIN_BG = '#FFE9D6';
+const SKIN = Colors.skin;
+const SKIN_BG = Colors.skinBg;
 const OFFSET = [{ translateX: 1.6 }, { translateY: 1.6 }];
 // Làm mờ rồi ép ngưỡng độ trong suốt: các giọt gần nhau nhập vào nhau, viền vẫn sắc.
 const GOO = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 22, -10];

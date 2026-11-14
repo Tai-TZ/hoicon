@@ -1,9 +1,10 @@
 import * as Haptics from 'expo-haptics';
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import { SymbolView } from 'expo-symbols';
 import { type ReactNode, useRef } from 'react';
-import { Pressable, StyleSheet, Text, type TextProps, View, type ViewStyle } from 'react-native';
+import { type ColorValue, Pressable, StyleSheet, Text, type TextProps, View, type ViewStyle } from 'react-native';
 
-import { Colors, Fonts, FontSize, Radius, riso, Spacing } from '@/constants/theme';
+import { type IconName, Icons } from '@/constants/icons';
+import { Colors, Fonts, FontSize, frame, Radius, Spacing, Touch } from '@/constants/theme';
 
 type Weight = keyof typeof Fonts;
 
@@ -29,6 +30,10 @@ export function Txt({
   );
 }
 
+export function Icon({ name, size = 22, color = Colors.text }: { name: IconName; size?: number; color?: ColorValue }) {
+  return <SymbolView name={Icons[name]} size={size} tintColor={color} />;
+}
+
 type Tone = 'primary' | 'danger' | 'paper' | 'coral' | 'soft';
 // Nút bo tròn hẳn, màu phẳng, không viền đen và không bóng (theo bản mẫu đã chốt).
 const TONES: Record<Tone, { bg: string; fg: string; border: string }> = {
@@ -41,6 +46,18 @@ const TONES: Record<Tone, { bg: string; fg: string; border: string }> = {
 
 // Người run tay hay chạm hai lần liền nhau: bỏ qua lần chạm thứ hai trong khoảng này.
 const DOUBLE_TAP_GUARD_MS = 700;
+
+/** Bỏ lần chạm thứ hai nếu tới quá sát lần trước; rung nhẹ để biết máy đã nhận. */
+function useGuardedPress(onPress: () => void): () => void {
+  const lastPress = useRef(0);
+  return () => {
+    const now = Date.now();
+    if (now - lastPress.current < DOUBLE_TAP_GUARD_MS) return;
+    lastPress.current = now;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+    onPress();
+  };
+}
 
 export function BigButton({
   label,
@@ -57,7 +74,7 @@ export function BigButton({
   label: string;
   /** Dòng giải thích nhỏ dưới nhãn. */
   sub?: string;
-  icon?: SFSymbol;
+  icon?: IconName;
   onPress: () => void;
   tone?: Tone;
   height?: number;
@@ -68,19 +85,12 @@ export function BigButton({
   style?: ViewStyle;
 }) {
   const t = TONES[tone];
-  const lastPress = useRef(0);
-  const press = () => {
-    const now = Date.now();
-    if (now - lastPress.current < DOUBLE_TAP_GUARD_MS) return;
-    lastPress.current = now;
-    // Rung nhẹ để biết máy đã nhận lần chạm.
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
-    onPress();
-  };
+  const press = useGuardedPress(onPress);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={sub ? `${label}, ${sub}` : label}
+      accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={press}
       style={({ pressed }) => [
@@ -91,7 +101,7 @@ export function BigButton({
         disabled && styles.disabled,
         style,
       ]}>
-      {icon && <SymbolView name={icon} size={Math.round(fontSize * 1.3)} tintColor={t.fg} />}
+      {icon && <Icon name={icon} size={Math.round(fontSize * 1.3)} color={t.fg} />}
       <View style={styles.buttonText}>
         <Txt size={fontSize} weight="bold" color={t.fg} center={vertical || !sub} numberOfLines={sub ? 2 : 1} adjustsFontSizeToFit={!sub} minimumFontScale={0.75}>
           {label}
@@ -106,18 +116,90 @@ export function BigButton({
   );
 }
 
-export function Card({
-  children,
-  color = Colors.surface,
-  shadow = Colors.primary,
+/** Nút nhỏ gọn cho máy con: một dòng, cao vừa ngón tay. */
+export function SmallButton({
+  label,
+  icon,
+  onPress,
+  tone = 'paper',
+  disabled,
   style,
 }: {
-  children: ReactNode;
-  color?: string;
-  shadow?: string;
+  label: string;
+  icon?: IconName;
+  onPress: () => void;
+  tone?: Tone;
+  disabled?: boolean;
   style?: ViewStyle;
 }) {
-  return <View style={[riso(shadow), styles.card, { backgroundColor: color }, style]}>{children}</View>;
+  return (
+    <BigButton label={label} icon={icon} onPress={onPress} tone={tone} disabled={disabled} height={Touch.min} fontSize={FontSize.body} style={style} />
+  );
+}
+
+/** Dòng chữ bấm được, dùng cho lối phụ ít khi cần (quyền riêng tư, rời gia đình). */
+export function TextLink({
+  label,
+  onPress,
+  color = Colors.primary,
+  size = FontSize.body,
+  center,
+}: {
+  label: string;
+  onPress: () => void;
+  color?: string;
+  size?: number;
+  center?: boolean;
+}) {
+  const press = useGuardedPress(onPress);
+  return (
+    <Pressable accessibilityRole="link" onPress={press} hitSlop={Spacing.two} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+      <Txt size={size} weight="semibold" color={color} center={center} style={styles.underline}>
+        {label}
+      </Txt>
+    </Pressable>
+  );
+}
+
+export function Card({ children, color = Colors.surface, style }: { children: ReactNode; color?: string; style?: ViewStyle }) {
+  return <View style={[frame, styles.card, { backgroundColor: color }, style]}>{children}</View>;
+}
+
+/** Nhãn nhỏ bo tròn: dấu hiệu lừa đảo, trạng thái. */
+export function Chip({
+  label,
+  color = Colors.text,
+  bg = Colors.surface,
+  border = Colors.line,
+  size = FontSize.small,
+  icon,
+}: {
+  label: string;
+  color?: string;
+  bg?: string;
+  border?: string;
+  size?: number;
+  icon?: IconName;
+}) {
+  return (
+    <View style={[styles.chip, { backgroundColor: bg, borderColor: border }]}>
+      {icon && <Icon name={icon} size={Math.round(size * 1.1)} color={color} />}
+      <Txt size={size} weight="semibold" color={color}>
+        {label}
+      </Txt>
+    </View>
+  );
+}
+
+export function SectionTitle({ children, action }: { children: string; action?: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Txt size={FontSize.sub} weight="bold" style={styles.sectionText}>
+        {children}
+      </Txt>
+      {action}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -138,4 +220,18 @@ const styles = StyleSheet.create({
   pressed: { transform: [{ scale: 0.97 }], opacity: 0.85 },
   disabled: { opacity: 0.45 },
   card: { padding: Spacing.three, gap: Spacing.two },
+  link: { minHeight: Touch.min, justifyContent: 'center' },
+  underline: { textDecorationLine: 'underline' },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    alignSelf: 'flex-start',
+    paddingHorizontal: Spacing.two + Spacing.one,
+    paddingVertical: Spacing.one,
+    borderRadius: Radius.pill,
+    borderWidth: 1.5,
+  },
+  section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, marginTop: Spacing.two },
+  sectionText: { flex: 1 },
 });

@@ -1,0 +1,18 @@
+/** Khoá lưu trên máy. Khoá đăng nhập nằm trong SecureStore; các thứ còn lại trong AsyncStorage. */
+export const SECURE_TOKEN_KEY = 'hoicon.token';
+
+export const StorageKeys = {
+  /** Bản sao gần nhất của `/me`, để mở app khi mất mạng vẫn có tên và số điện thoại để gọi. */
+  me: 'hoicon.me',
+  /** id câu trả lời cuối cùng máy bố mẹ đã nhận. */
+  replyCursor: 'hoicon.replyCursor.v2',
+  lastReply: 'hoicon.lastReply',
+  /** Câu người con đã trả lời cho từng cảnh báo (chỉ lưu trên máy con). */
+  sentReplies: 'hoicon.sentReplies',
+  medications: 'hoicon.medications',
+  /** Bố mẹ đã xem màn hình giải thích thông báo. */
+  notifyIntroDone: 'hoicon.notifyIntroDone',
+} as const;
+
+/** Khoá của bản demo cũ (chọn vai bằng nút), xoá khi gặp. */
+export const LEGACY_KEYS = ['hoicon.role', 'hoicon.replyCursor'];
