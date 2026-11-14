@@ -6,6 +6,13 @@ pydantic-settings>=2.7.0
 python-multipart>=0.0.20  # nhận ảnh upload
 httpx>=0.28.0             # gọi Telegram Bot API
 
+# Cơ sở dữ liệu: SQLite khi dev, Postgres khi chạy thật
+sqlalchemy[asyncio]>=2.1
+alembic>=1.20
+aiosqlite>=0.22
+asyncpg>=0.32
+cryptography>=50.0  # mã hoá ảnh lưu trên đĩa
+
 # AI agent
 langchain-core>=0.3.0
 langchain-openai>=0.3.0
