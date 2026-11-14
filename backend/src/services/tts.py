@@ -1,7 +1,7 @@
-"""Đọc văn bản thành giọng nói tự nhiên bằng Gemini TTS (dùng chung GOOGLE_API_KEY).
+"""Đọc văn bản thành giọng nói tự nhiên bằng Gemini TTS. Mặc định TẮT (không gọi Google).
 
-Kết quả là file WAV giữ trong bộ nhớ theo mã băm của câu, để máy bố mẹ tải về phát
-và bấm "Nghe lại" không phải tạo lại. Lỗi hay chậm thì app tự quay về giọng có sẵn của máy.
+Kết quả là file WAV giữ trong bộ nhớ theo mã băm của câu, để máy bố mẹ tải về phát và bấm "Nghe lại"
+không phải tạo lại. Tắt, lỗi hay chậm thì app tự quay về giọng có sẵn của máy.
 """
 
 import asyncio
@@ -11,11 +11,8 @@ import io
 import logging
 import wave
 from collections import OrderedDict
-from functools import lru_cache
 
 import httpx
-
-from src.config import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -38,26 +35,24 @@ class TtsService:
     def __init__(
         self,
         api_key: str,
-        model: str,
+        models: list[str],
         voice: str,
         timeout: float,
         client: httpx.AsyncClient | None = None,
-        fallback_models: list[str] | None = None,
-    ):
+    ) -> None:
         self._api_key = api_key
-        self.model = model
-        self.models = list(dict.fromkeys([model, *(fallback_models or [])]))
+        self.models = models
         self.voice = voice
         self._client = client or httpx.AsyncClient(timeout=timeout)
-        # mã câu -> việc đang tạo hoặc đã tạo xong; hai lần hỏi cùng một câu chỉ gọi Gemini một lần.
+        # mã câu -> việc đang tạo hoặc đã tạo xong; hai lần hỏi cùng một câu chỉ gọi API một lần.
         self._tasks: OrderedDict[str, asyncio.Task[bytes]] = OrderedDict()
 
     @property
     def enabled(self) -> bool:
-        return bool(self._api_key and self.model)
+        return bool(self._api_key and self.models)
 
     def audio_id(self, text: str) -> str:
-        return hashlib.sha1(f"{self.model}|{self.voice}|{text}".encode()).hexdigest()[:20]
+        return hashlib.sha256(f"{self.models[0]}|{self.voice}|{text}".encode()).hexdigest()[:32]
 
     async def synthesize(self, text: str) -> str:
         """Tạo giọng đọc cho `text`, trả mã để tải file WAV. Lỗi thì ném ngoại lệ."""
@@ -103,16 +98,3 @@ class TtsService:
         response.raise_for_status()
         part = response.json()["candidates"][0]["content"]["parts"][0]["inlineData"]
         return pcm_to_wav(base64.b64decode(part["data"]))
-
-
-@lru_cache
-def get_tts() -> TtsService:
-    settings = get_settings()
-    fallbacks = [name.strip() for name in settings.tts_fallback_models.split(",") if name.strip()]
-    return TtsService(
-        settings.google_api_key,
-        settings.tts_model,
-        settings.tts_voice,
-        settings.tts_timeout_seconds,
-        fallback_models=fallbacks,
-    )

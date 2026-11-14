@@ -1,26 +1,24 @@
-# Core
-fastapi>=0.115.0
-uvicorn[standard]>=0.34.0
-pydantic>=2.10.0
-pydantic-settings>=2.7.0
-python-multipart>=0.0.20  # nhận ảnh upload
-httpx>=0.28.0             # gọi Telegram Bot API
+# Thư viện chạy server. Khoá phiên bản để bản build nào cũng giống nhau; nâng cấp có chủ đích rồi chạy lại test.
+# Thư viện cho dev và test nằm ở requirements-dev.txt.
+
+# Web
+fastapi==0.162.4
+uvicorn[standard]==0.54.0
+pydantic==2.14.3
+pydantic-settings==2.16.2
+httpx==0.28.1             # gọi Expo Push, Telegram, Gemini TTS
 
 # Cơ sở dữ liệu: SQLite khi dev, Postgres khi chạy thật
-sqlalchemy[asyncio]>=2.1
-alembic>=1.20
-aiosqlite>=0.22
-asyncpg>=0.32
-cryptography>=50.0  # mã hoá ảnh lưu trên đĩa
+sqlalchemy[asyncio]==2.1.8
+alembic==1.20.1
+aiosqlite==0.22.1
+asyncpg==0.32.0
 
-# AI agent
-langchain-core>=0.3.0
-langchain-openai>=0.3.0
-langchain-google-genai>=4.0.0
-langchain-anthropic>=1.0.0
-langgraph>=0.2.0
+# Mã hoá ảnh lưu trên đĩa
+cryptography==50.0.2
 
-# Dev tools
-ruff>=0.8.0
-pytest>=8.0.0
-pytest-asyncio>=0.24.0
+# Chế độ ANALYZER=llm (tuỳ chọn; mặc định không gọi model nào)
+langchain-core==1.8.0
+langchain-openai==1.7.4
+langchain-google-genai==4.4.3
+langchain-anthropic==1.7.10

@@ -1,46 +1,53 @@
-"""Gửi cảnh báo cho người con qua Telegram và nhận câu trả lời nhanh khi con bấm nút.
+"""Telegram (tuỳ chọn): mỗi người con nối Telegram của mình bằng mã một lần, nhận cảnh báo và trả lời bằng nút bấm.
 
-Nhận nút bấm bằng long polling (không cần địa chỉ https). Câu trả lời được đưa cho `on_reply`
-(lưu vào SQLite), máy của bố mẹ hỏi qua GET /api/v1/replies rồi đọc to.
+Nhận tin bằng long polling (không cần địa chỉ https), nên chỉ được chạy ở MỘT tiến trình
+(hai tiến trình cùng gọi getUpdates thì Telegram báo lỗi 409).
 """
 
 import asyncio
 import json
 import logging
 from collections.abc import Callable
-from functools import lru_cache
+from typing import Protocol
 
 import httpx
 
-from src.config import get_settings
-from src.services.store import get_store
+from src.services.titles import Titles
 
 logger = logging.getLogger(__name__)
 
-# callback_data của Telegram tối đa 64 byte nên chỉ gửi khoá ngắn, nội dung câu tra theo bảng này.
-REPLY_OPTIONS: dict[str, str] = {
-    "safe": "Con ổn, mẹ đừng chuyển tiền",
-    "call": "Mẹ chờ chút, con gọi ngay",
-    "ok": "Việc này không sao đâu mẹ",
-}
 
-# on_reply(event_id | None, text): event_id None nghĩa là con gõ câu riêng, gắn vào cảnh báo mới nhất.
-ReplyHandler = Callable[[str | None, str], None]
+def reply_options(t: Titles) -> dict[str, str]:
+    # callback_data của Telegram tối đa 64 byte nên chỉ gửi khoá ngắn; nội dung câu tra theo bảng này.
+    return {
+        "safe": f"{t.Child} ổn, {t.parent} đừng chuyển tiền",
+        "call": f"{t.Parent} chờ chút, {t.child} gọi ngay",
+        "ok": f"Việc này không sao đâu {t.parent}",
+    }
+
+
+class TelegramBridge(Protocol):
+    """Phần chạm vào cơ sở dữ liệu, tách ra để TelegramService không biết gì về SQL."""
+
+    async def link(self, code: str, chat_id: int) -> str | None:
+        """Nối chat với người con có mã `code`. Trả tên người con, hoặc None nếu mã sai."""
+
+    async def reply(self, chat_id: int, event_id: str | None, make_text: Callable[[Titles], str]) -> Titles | None:
+        """Lưu câu trả lời của người con đã nối `chat_id`. Trả cách xưng hô của gia đình, None nếu không hợp lệ."""
 
 
 class TelegramService:
     def __init__(
-        self,
-        token: str,
-        chat_ids: list[int],
-        client: httpx.AsyncClient | None = None,
-        on_reply: ReplyHandler | None = None,
+        self, token: str, username: str, bridge: TelegramBridge, client: httpx.AsyncClient | None = None
     ) -> None:
         self._base = f"https://api.telegram.org/bot{token}"
-        self.chat_ids = chat_ids
+        self.username = username
+        self.bridge = bridge
         self._client = client or httpx.AsyncClient(timeout=35)
-        self._on_reply = on_reply or (lambda event_id, text: None)
         self._offset = 0
+
+    def link_url(self, code: str) -> str:
+        return f"https://t.me/{self.username}?start={code}"
 
     async def _call(self, method: str, files: dict | None = None, **payload) -> dict:
         # Không log URL vì có token.
@@ -57,69 +64,82 @@ class TelegramService:
             raise RuntimeError(f"Telegram {method} lỗi: {body.get('description')}")
         return body
 
-    async def send_alert(self, event_id: str, summary: str, image: bytes | None = None) -> None:
-        """Gửi cảnh báo (kèm ảnh nếu có) và nút trả lời nhanh tới mọi người con."""
+    async def send_alert(self, chat_id: int, event_id: str, summary: str, image: bytes | None, titles: Titles) -> None:
         keyboard = {
             "inline_keyboard": [
-                [{"text": text, "callback_data": f"r:{event_id}:{key}"}] for key, text in REPLY_OPTIONS.items()
+                [{"text": text, "callback_data": f"r:{event_id}:{key}"}] for key, text in reply_options(titles).items()
             ]
         }
-        text = f"🚨 Hỏi Con báo: {summary}\n\nBấm một nút để trả lời, máy của mẹ sẽ đọc to. Hoặc gõ một câu bất kỳ."
-
-        async def send(chat_id: int) -> None:
-            if image:
+        text = (
+            f"🚨 Hỏi Con báo: {summary}\n\n"
+            f"Bấm một nút để trả lời, máy của {titles.parent} sẽ đọc to. Hoặc gõ một câu bất kỳ."
+        )
+        if image:
+            try:
                 files = {"photo": ("anh.jpg", image, "image/jpeg")}
-                try:
-                    await self._call(
-                        "sendPhoto", files=files, chat_id=str(chat_id), caption=text[:1000], reply_markup=keyboard
-                    )
-                    return
-                except RuntimeError:
-                    logger.exception("Gửi ảnh qua Telegram lỗi, gửi chữ thay thế")
-            await self._call("sendMessage", chat_id=chat_id, text=text, reply_markup=keyboard)
-
-        results = await asyncio.gather(*(send(c) for c in self.chat_ids), return_exceptions=True)
-        failures = [r for r in results if isinstance(r, Exception)]
-        for failure in failures:
-            logger.error("Gửi Telegram thất bại: %s", failure)
-        if len(failures) == len(results):
-            raise RuntimeError("Không gửi được cảnh báo qua Telegram")
+                await self._call(
+                    "sendPhoto", files=files, chat_id=str(chat_id), caption=text[:1000], reply_markup=keyboard
+                )
+                return
+            except RuntimeError:
+                logger.exception("Gửi ảnh qua Telegram lỗi, gửi chữ thay thế")
+        await self._call("sendMessage", chat_id=chat_id, text=text, reply_markup=keyboard)
 
     async def handle_update(self, update: dict) -> None:
         message = update.get("message")
         if message:
-            text = (message.get("text") or "").strip()
-            if message.get("chat", {}).get("id") in self.chat_ids and text and not text.startswith("/"):
-                self._on_reply(None, text[:300])
-                await self._safe_call(
-                    "sendMessage", chat_id=message["chat"]["id"], text="Đã gửi cho mẹ, máy mẹ sẽ đọc to."
-                )
+            await self._handle_message(message)
             return
-
         query = update.get("callback_query")
         if not query:
             return
-        chat = (query.get("message") or {}).get("chat", {})
-        if chat.get("id") not in self.chat_ids:
-            logger.warning("Bỏ qua nút bấm từ chat lạ")
-            return
+        chat_id = ((query.get("message") or {}).get("chat") or {}).get("id")
         try:
             _, event_id, key = query.get("data", "").split(":")
-            text = REPLY_OPTIONS[key]
-        except (ValueError, KeyError):
+        except ValueError:
             return
-        self._on_reply(event_id, text)
-        await self._safe_call("answerCallbackQuery", callback_query_id=query["id"], text="Đã gửi cho mẹ")
-        await self._safe_call("sendMessage", chat_id=chat["id"], text=f"Đã gửi cho mẹ: “{text}”. Máy mẹ đang đọc to.")
+        titles = await self.bridge.reply(chat_id, event_id, lambda t: reply_options(t)[key])
+        if titles is None:
+            logger.warning("Bỏ qua nút bấm từ chat chưa nối hoặc cảnh báo không thuộc gia đình")
+            await self._safe_call("answerCallbackQuery", callback_query_id=query["id"], text="Không gửi được")
+            return
+        text = reply_options(titles).get(key, "")
+        await self._safe_call("answerCallbackQuery", callback_query_id=query["id"], text=f"Đã gửi cho {titles.parent}")
+        await self._safe_call(
+            "sendMessage",
+            chat_id=chat_id,
+            text=f"Đã gửi cho {titles.parent}: “{text}”. Máy {titles.parent} đang đọc to.",
+        )
+
+    async def _handle_message(self, message: dict) -> None:
+        chat_id = (message.get("chat") or {}).get("id")
+        text = (message.get("text") or "").strip()
+        if not chat_id or not text:
+            return
+        if text.startswith("/start"):
+            code = text.removeprefix("/start").strip()
+            name = await self.bridge.link(code, chat_id) if code.isdigit() else None
+            reply = (
+                f"Đã nối Telegram cho {name}. Khi bố mẹ gặp chuyện cần chú ý, Hỏi Con sẽ báo ở đây."
+                if name
+                else "Mã nối không đúng hoặc đã hết hạn. Mở app Hỏi Con, vào Gia đình để lấy mã mới."
+            )
+            await self._safe_call("sendMessage", chat_id=chat_id, text=reply)
+            return
+        if text.startswith("/"):
+            return
+        titles = await self.bridge.reply(chat_id, None, lambda _t: text[:300])
+        if titles is not None:
+            await self._safe_call("sendMessage", chat_id=chat_id, text=f"Đã gửi cho {titles.parent}, máy sẽ đọc to.")
 
     async def _safe_call(self, method: str, **payload) -> None:
         try:
             await self._call(method, **payload)
         except Exception:
-            logger.exception("Telegram %s lỗi sau khi con trả lời", method)
+            logger.exception("Telegram %s lỗi", method)
 
     async def poll_forever(self) -> None:
-        logger.info("Bắt đầu nhận trả lời từ Telegram")
+        logger.info("Bắt đầu nhận tin từ Telegram")
         # Bỏ các tin cũ còn tồn từ trước khi server chạy, để không đọc lại câu trả lời cũ cho bố mẹ.
         while True:
             try:
@@ -145,21 +165,3 @@ class TelegramService:
             except Exception as e:
                 logger.warning("Chưa nhận được cập nhật từ Telegram (%s), thử lại sau 3 giây", e)
                 await asyncio.sleep(3)
-
-
-DEFAULT_FAMILY = "demo"
-
-
-def _save_reply(event_id: str | None, text: str) -> None:
-    store = get_store()
-    family = (store.family_of(event_id) if event_id else None) or DEFAULT_FAMILY
-    target = event_id or store.latest_event_id(family) or ""
-    store.add_reply(family, target, text, get_settings().child_name)
-
-
-@lru_cache
-def get_telegram() -> TelegramService | None:
-    settings = get_settings()
-    if not (settings.telegram_bot_token and settings.telegram_chat_ids):
-        return None
-    return TelegramService(settings.telegram_bot_token, settings.telegram_chat_ids, on_reply=_save_reply)

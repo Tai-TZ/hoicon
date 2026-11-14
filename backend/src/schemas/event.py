@@ -1,0 +1,95 @@
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from src.db.models import Event
+from src.schemas.common import Id
+from src.schemas.prescription import PrescriptionOut
+from src.services.events import alert_status
+
+
+class AskRequest(BaseModel):
+    text: str | None = Field(default=None, max_length=2000)
+    # Ảnh JPEG dạng base64, tối đa khoảng 8 MB sau khi giải mã.
+    image_base64: str | None = Field(default=None, max_length=11_500_000)
+    thread_id: Id | None = None
+    client_request_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_\-]{1,64}$")
+
+
+class EventOut(BaseModel):
+    id: str
+    kind: Literal["scam", "prescription", "document", "other", "emergency"]
+    risk: Literal["red", "yellow", "green"]
+    confidence: float
+    title: str
+    answer: str
+    actions: list[str]
+    signals: list[str]
+    alert_summary: str
+    needs_review: bool
+    alert_status: Literal["none", "pending", "delivered", "seen", "failed"]
+    seen_at: datetime | None
+    seen_by: str | None
+    asked_by: str | None
+    analyzer: str
+    thread_id: str
+    created_at: datetime
+    question_text: str | None
+    image_url: str | None = Field(description="Đường dẫn tương đối; tải kèm header Authorization")
+    prescription: PrescriptionOut | None
+    feedback: Literal["correct", "wrong"] | None
+    reported: bool
+
+    @classmethod
+    def of(cls, event: Event, names: dict[str, str]) -> "EventOut":
+        return cls(
+            id=event.id,
+            kind=event.kind,
+            risk=event.risk,
+            confidence=event.confidence,
+            title=event.title,
+            answer=event.answer,
+            actions=event.actions,
+            signals=event.signals,
+            alert_summary=event.alert_summary,
+            needs_review=event.needs_review,
+            alert_status=alert_status(event),
+            seen_at=event.seen_at,
+            seen_by=names.get(event.seen_by) if event.seen_by else None,
+            asked_by=names.get(event.asked_by) if event.asked_by else None,
+            analyzer=event.analyzer,
+            thread_id=event.thread_id,
+            created_at=event.created_at,
+            question_text=event.question_text,
+            image_url=f"/api/v1/events/{event.id}/image" if event.image_key else None,
+            prescription=PrescriptionOut.of(event.prescription) if event.prescription else None,
+            feedback=event.feedback,
+            reported=event.reported_at is not None,
+        )
+
+
+class EventsPage(BaseModel):
+    events: list[EventOut]
+    next_cursor: str | None
+
+
+class FeedbackRequest(BaseModel):
+    verdict: Literal["correct", "wrong"]
+    note: str = Field(default="", max_length=300)
+
+
+class ReportRequest(BaseModel):
+    text: str | None = Field(default=None, max_length=2000, description="Nội dung tin lừa đảo, khi câu hỏi chỉ có ảnh")
+    note: str = Field(default="", max_length=300)
+
+
+class IndicatorOut(BaseModel):
+    kind: Literal["phone", "url", "bank_account"]
+    value: str
+    reports: int
+
+
+class ReportOut(BaseModel):
+    report_id: str
+    indicators: list[IndicatorOut]

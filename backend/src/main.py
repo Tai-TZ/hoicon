@@ -6,47 +6,72 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from src.api.routes import router
-from src.config import get_settings
-from src.services.telegram import get_telegram
+from src.api.router import api_router
+from src.api.routes.health import router as health_router
+from src.container import Container, build_container
+from src.core.config import Settings, get_settings
+from src.core.errors import install_error_handlers
+from src.core.logging import setup_logging
+from src.core.middleware import RequestContextMiddleware
+from src.core.version import VERSION
 
-settings = get_settings()
-logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-# httpx ghi cả URL vào log, mà URL của Telegram chứa token của bot.
-logging.getLogger("httpx").setLevel(logging.WARNING)
-
-
-@asynccontextmanager
-async def lifespan(_: FastAPI):
-    """Bật vòng nhận nút bấm từ Telegram (long polling) nếu đã cấu hình bot."""
-    telegram = get_telegram()
-    task = asyncio.create_task(telegram.poll_forever()) if telegram else None
-    yield
-    if task:
-        task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await task
+logger = logging.getLogger(__name__)
 
 
-app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+def create_app(settings: Settings | None = None, container: Container | None = None) -> FastAPI:
+    settings = settings or get_settings()
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[origin.strip() for origin in settings.cors_origins.split(",")],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        current: Container = app.state.container
+        tasks: list[asyncio.Task] = []
+        if settings.run_worker:
+            tasks.append(asyncio.create_task(current.dispatcher.run_forever()))
+            if current.telegram:
+                tasks.append(asyncio.create_task(current.telegram.poll_forever()))
+        logger.info(
+            "Hỏi Con API %s chạy, môi trường %s, phân tích bằng %s", VERSION, settings.app_env, settings.analyzer
+        )
+        yield
+        for task in tasks:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+        await current.close()
 
-app.include_router(router, prefix="/api/v1")
+    is_prod = settings.app_env == "production"
+    app = FastAPI(
+        title=settings.app_name,
+        version=VERSION,
+        lifespan=lifespan,
+        # Production không công khai tài liệu API.
+        docs_url=None if is_prod else "/docs",
+        redoc_url=None,
+        openapi_url=None if is_prod else "/openapi.json",
+    )
+    app.state.container = container or build_container(settings)
+    install_error_handlers(app, settings.is_dev)
+
+    if settings.cors_origin_list:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.cors_origin_list,
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+            allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+        )
+    # Thêm sau cùng nên chạy ngoài cùng: mọi phản hồi (kể cả lỗi CORS, 413) đều có mã request và header bảo mật.
+    # Ảnh base64 dài hơn ảnh gốc khoảng 4/3, cộng thêm phần JSON còn lại.
+    app.add_middleware(
+        RequestContextMiddleware,
+        max_body_bytes=settings.max_image_bytes * 4 // 3 + 1_000_000,
+        is_dev=settings.is_dev,
+    )
+
+    app.include_router(health_router)
+    app.include_router(api_router, prefix="/api/v1")
+    return app
 
 
-@app.get("/health")
-async def health():
-    return {
-        "status": "ok",
-        "env": settings.app_env,
-        "llm_configured": bool(settings.llm_api_key),
-        "model": settings.llm_model,
-        "telegram_configured": get_telegram() is not None,
-        "fallback_models": settings.fallback_models,
-    }
+_settings = get_settings()
+setup_logging(_settings.log_level, _settings.json_logs)
+app = create_app(_settings)

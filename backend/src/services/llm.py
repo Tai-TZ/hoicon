@@ -1,6 +1,6 @@
 from langchain_core.language_models import BaseChatModel
 
-from src.config import Settings, provider_for
+from src.core.config import Settings, provider_for
 
 
 def get_llm(settings: Settings, model: str | None = None) -> BaseChatModel:
@@ -32,9 +32,11 @@ def get_llm(settings: Settings, model: str | None = None) -> BaseChatModel:
 
     from langchain_openai import ChatOpenAI
 
+    # LLM_BASE_URL trỏ tới API tương thích OpenAI (Ollama, LM Studio, vLLM…) để chạy model mở trên máy mình.
     return ChatOpenAI(
         model=model,
         api_key=api_key,
+        base_url=settings.llm_base_url or None,
         timeout=settings.llm_timeout_seconds,
         max_retries=settings.llm_max_retries,
     )
