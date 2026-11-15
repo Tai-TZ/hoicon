@@ -1,18 +1,24 @@
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { EmptyState } from '@/components/art/empty-state';
+import { CheckinChips } from '@/components/child/checkin-status';
 import { EventCard, needsAttention } from '@/components/child/event-card';
 import { NotifyCard } from '@/components/child/notify-card';
 import { Page, TabHeader } from '@/components/child/page';
 import { LoadingDots } from '@/components/loading';
-import { Card, SmallButton, Txt } from '@/components/ui';
+import { Card, SmallButton, TextLink, Txt } from '@/components/ui';
 import { Colors, FontSize, Radius, Spacing, Touch } from '@/constants/theme';
+import { useFamilySettings } from '@/hooks/use-family-settings';
 import { useFocusedPolling } from '@/hooks/use-focused-polling';
+import { useNow } from '@/hooks/use-now';
 import { useReplySender } from '@/hooks/use-reply-sender';
+import { useStore } from '@/hooks/use-store';
 import { useTitles } from '@/hooks/use-titles';
 import { errorMessage, listEvents } from '@/lib/api';
+import { checkinStore, syncCheckins } from '@/lib/checkins';
 import { parentLabel } from '@/lib/honorific';
 import { call } from '@/lib/speak';
 import type { AskEvent } from '@/types/api';
@@ -32,6 +38,16 @@ function merge(fresh: AskEvent[], previous: AskEvent[] | null): AskEvent[] {
 export default function AlertsTab() {
   const router = useRouter();
   const t = useTitles();
+  const settings = useFamilySettings();
+  const checkins = useStore(checkinStore);
+  const now = useNow();
+
+  // Tình trạng hỏi thăm sáng nay: tải khi mở thẻ (thông báo hỏi thăm tới thì layout tải lại).
+  useFocusEffect(
+    useCallback(() => {
+      syncCheckins().catch(() => undefined);
+    }, []),
+  );
   const [filter, setFilter] = useState<Filter>('attention');
   const [events, setEvents] = useState<AskEvent[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -88,6 +104,7 @@ export default function AlertsTab() {
   const unseenRed = attention.filter((e) => e.risk === 'red' && !e.seen_at).length;
   const unpaired = t.parents.filter((p) => !p.has_device);
   const parentPhone = t.parentPhone;
+  const showCheckin = settings.checkin_enabled && t.parents.length > 0;
 
   return (
     <Page
@@ -95,11 +112,17 @@ export default function AlertsTab() {
       refreshing={refreshing}
       onRefresh={refresh}
       header={
-        <TabHeader
-          title="Cảnh báo"
-          subtitle={`Đang trông chừng giúp ${parentLabel(t)}`}
-          right={parentPhone ? <SmallButton label={`Gọi ${t.parent}`} icon="phone" onPress={() => call(parentPhone)} /> : undefined}
-        />
+        <View>
+          <TabHeader
+            title="Cảnh báo"
+            subtitle={`Đang trông chừng giúp ${parentLabel(t)}`}
+            right={parentPhone ? <SmallButton label={`Gọi ${t.parent}`} icon="phone" onPress={() => call(parentPhone)} /> : undefined}
+          />
+          <View style={styles.today}>
+            {showCheckin && checkins && <CheckinChips t={t} list={checkins} checkinTime={settings.checkin_time} now={now} />}
+            <TextLink label="Bản tin hôm nay ›" size={FontSize.small} onPress={() => router.push('/child/digest')} />
+          </View>
+        </View>
       }>
       <NotifyCard t={t} />
 
@@ -140,14 +163,15 @@ export default function AlertsTab() {
       )}
 
       {events !== null && shown.length === 0 && (
-        <Card>
-          <Txt weight="bold">{filter === 'attention' ? 'Chưa có cảnh báo nào' : `${t.Parent} chưa hỏi gì`}</Txt>
-          <Txt color={Colors.textMuted}>
-            {filter === 'attention'
+        <EmptyState
+          figure={filter === 'attention' ? 'son' : 'parent'}
+          title={filter === 'attention' ? 'Chưa có cảnh báo nào' : `${t.Parent} chưa hỏi gì`}
+          body={
+            filter === 'attention'
               ? `Khi ${t.parent} gặp tin lừa đảo hay việc cần ${t.child} xem, cảnh báo sẽ hiện ở đây.`
-              : `Mọi câu hỏi và ảnh ${t.parent} gửi sẽ hiện ở đây.`}
-          </Txt>
-        </Card>
+              : `Mọi câu hỏi và ảnh ${t.parent} gửi sẽ hiện ở đây.`
+          }
+        />
       )}
 
       {shown.map((event) => (
@@ -159,7 +183,7 @@ export default function AlertsTab() {
           replying={reply.sending === event.id}
           onOpen={() => router.push({ pathname: '/child/event/[id]', params: { id: event.id } })}
           onReply={(text) => {
-            reply.send(event, text).catch(() => undefined);
+            reply.send(event, { text }).catch(() => undefined);
           }}
         />
       ))}
@@ -186,6 +210,7 @@ function FilterButton({ label, active, onPress }: { label: string; active: boole
 }
 
 const styles = StyleSheet.create({
+  today: { paddingHorizontal: Spacing.three, gap: Spacing.half },
   loading: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.five },
   filters: { flexDirection: 'row', gap: Spacing.two },
   filter: {

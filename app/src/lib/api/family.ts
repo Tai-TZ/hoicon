@@ -1,5 +1,16 @@
 import { PLATFORM, request } from '@/lib/api/client';
-import type { ChildTitle, Family, Me, Member, PairingCode, ParentTitle, Role, Session } from '@/types/api';
+import type {
+  ChildTitle,
+  Family,
+  FamilySettings,
+  Me,
+  Member,
+  MemberSettings,
+  PairingCode,
+  ParentTitle,
+  Role,
+  Session,
+} from '@/types/api';
 
 export interface NewFamily {
   child_name: string;
@@ -29,6 +40,16 @@ export function getMe(): Promise<Me> {
 
 export function updateFamily(input: { parent_title?: ParentTitle; child_title?: ChildTitle }): Promise<Family> {
   return request<Family>('/family', { method: 'PATCH', body: input });
+}
+
+/** Cài đặt chung (giọng đọc, tốc độ, cỡ chữ trên máy bố mẹ…). 422 khi chọn giọng con mà chưa có giọng sẵn sàng. */
+export function updateFamilySettings(input: Partial<FamilySettings>): Promise<Family> {
+  return request<Family>('/family/settings', { method: 'PATCH', body: input });
+}
+
+/** Cài đặt riêng của người đang dùng máy (giờ yên lặng). */
+export function updateMySettings(input: Partial<MemberSettings>): Promise<Member> {
+  return request<Member>('/members/me/settings', { method: 'PATCH', body: input });
 }
 
 /** Xoá gia đình và toàn bộ dữ liệu. Mọi máy trong gia đình bị đăng xuất. */

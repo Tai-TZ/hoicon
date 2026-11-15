@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 
-import { SonAvatar } from '@/components/son-avatar';
+import { SonAvatar } from '@/components/art/framed-avatar';
 import { Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 

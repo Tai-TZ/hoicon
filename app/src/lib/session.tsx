@@ -6,10 +6,14 @@ import { AppState } from 'react-native';
 
 import { ApiError, getMe, setAuthToken, setUnauthorizedHandler } from '@/lib/api';
 import { clearLastReply } from '@/lib/last-reply';
-import { clearMedicationCache } from '@/lib/medications';
+import { clearCheckins } from '@/lib/checkins';
+import { clearFamilyInfo } from '@/lib/family-info';
+import { medicationStore } from '@/lib/medications';
+import { clearNoteCache } from '@/lib/notes';
 import { clearLocalNotifications } from '@/lib/notifications';
 import { clearSentReplies } from '@/lib/sent-replies';
-import { stopSpeaking } from '@/lib/speak';
+import { DEFAULT_FAMILY_SETTINGS } from '@/lib/settings';
+import { configureSpeech, stopSpeaking } from '@/lib/speak';
 import { LEGACY_KEYS, SECURE_TOKEN_KEY, StorageKeys } from '@/lib/storage-keys';
 import type { Family, Me, Member, Session } from '@/types/api';
 
@@ -38,8 +42,8 @@ interface SessionValue {
 
 const SessionContext = createContext<SessionValue | null>(null);
 
-// Mở lại app thì tải lại thông tin gia đình, nhưng không quá thường xuyên.
-const REFRESH_ON_FOREGROUND_MS = 60_000;
+// Mở lại app thì tải lại thông tin gia đình (cài đặt con đổi từ xa), nhưng không quá thường xuyên.
+const REFRESH_ON_FOREGROUND_MS = 15_000;
 
 async function readCachedMe(): Promise<Me | null> {
   try {
@@ -80,8 +84,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     generation.current++;
     setAuthToken(null);
     stopSpeaking();
+    configureSpeech({ voice: 'device', rate: DEFAULT_FAMILY_SETTINGS.speech_rate });
     clearLastReply();
-    clearMedicationCache();
+    medicationStore.clear();
+    clearFamilyInfo();
+    clearCheckins();
+    clearNoteCache();
     clearSentReplies();
     await Promise.allSettled([
       SecureStore.deleteItemAsync(SECURE_TOKEN_KEY),

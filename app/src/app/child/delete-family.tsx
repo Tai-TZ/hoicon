@@ -67,7 +67,9 @@ export default function DeleteFamilyScreen() {
         <Txt>Xoá gia đình sẽ xoá hẳn trên máy chủ:</Txt>
         <Txt>• Mọi câu hỏi, ảnh và câu trả lời của {t.parent}.</Txt>
         <Txt>• Đơn thuốc và lịch nhắc uống thuốc.</Txt>
-        <Txt>• Lời nhắn, tên và số điện thoại của mọi người.</Txt>
+        <Txt>• Lời nhắn, lời dặn và bản ghi giọng của {t.child}.</Txt>
+        <Txt>• Giọng do máy tạo của {t.child}, xoá cả ở dịch vụ tạo giọng.</Txt>
+        <Txt>• Tên và số điện thoại của mọi người.</Txt>
         <Txt>Mọi máy trong gia đình, kể cả máy của {t.parent}, sẽ bị đăng xuất.</Txt>
       </Card>
       <Field

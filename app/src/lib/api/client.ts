@@ -67,7 +67,7 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   onUnauthorized = handler;
 }
 
-export function authHeaders(): Record<string, string> {
+function authHeaders(): Record<string, string> {
   return authToken ? { Authorization: `Bearer ${authToken}` } : {};
 }
 
@@ -75,6 +75,11 @@ export function authHeaders(): Record<string, string> {
 export function resolveUrl(path: string): string {
   if (/^https?:\/\//.test(path)) return path;
   return path.startsWith('/') ? `${API_BASE}${path}` : `${API_V1}/${path}`;
+}
+
+/** Địa chỉ một tệp riêng của gia đình (ảnh, giọng ghi âm) kèm khoá đăng nhập để tải. */
+export function authedSource(path: string): { uri: string; headers: Record<string, string> } {
+  return { uri: resolveUrl(path), headers: authHeaders() };
 }
 
 type Query = Record<string, string | number | null | undefined>;

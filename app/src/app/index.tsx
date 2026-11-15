@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LoadingScreen } from '@/components/loading';
-import { SonAvatar } from '@/components/son-avatar';
+import { SonAvatar } from '@/components/art/framed-avatar';
 import { BigButton, Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
 import { useSession } from '@/lib/session';

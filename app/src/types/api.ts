@@ -7,11 +7,47 @@ export type Risk = 'red' | 'yellow' | 'green';
 export type EventKind = 'scam' | 'prescription' | 'document' | 'other' | 'emergency';
 export type AlertStatus = 'none' | 'pending' | 'delivered' | 'seen' | 'failed';
 export type Platform = 'ios' | 'android' | 'web';
+export type VoiceStatus = 'none' | 'pending' | 'processing' | 'ready' | 'failed';
+/** Giọng đọc câu trả lời trên máy bố mẹ: của máy, tự nhiên (máy chủ tạo), hoặc giọng con do máy tạo. */
+export type VoiceMode = 'device' | 'natural' | 'child';
+
+/** Cài đặt chung của gia đình; người con đổi từ xa, máy bố mẹ đọc qua `/me`. */
+export interface FamilySettings {
+  voice: VoiceMode;
+  /** Giọng của người con nào (khi `voice` là 'child'); người đó phải có giọng đã sẵn sàng. */
+  child_voice_member_id: string | null;
+  /** false: giọng con chỉ đọc chữ con tự viết (lời nhắn, lời dặn). true: đọc cả câu trả lời thường. */
+  child_voice_for_answers: boolean;
+  /** Tốc độ giọng của máy, 0.7–1.3. */
+  speech_rate: number;
+  /** Cỡ chữ trên máy bố mẹ: 1.0, 1.15 hoặc 1.3. */
+  text_scale: number;
+  /** Câu Hỏi Con chưa trả lời được thì chuyển cho con. */
+  forward_unanswered: boolean;
+  /** Giọng tự nhiên có sẵn (id từ `/voices`); null: giọng mặc định của máy chủ. */
+  natural_voice: string | null;
+  /** Lời nhắn, lời dặn của mỗi người con đọc bằng giọng của chính người đó (khi giọng đã sẵn sàng). */
+  own_voice_for_replies: boolean;
+  /** Hỏi thăm mỗi sáng: máy bố mẹ hỏi lúc `checkin_time`; tới `checkin_deadline` chưa trả lời thì báo con (giờ Việt Nam). */
+  checkin_enabled: boolean;
+  checkin_time: string;
+  checkin_deadline: string;
+}
+
+/** Cài đặt riêng của từng người: giờ yên lặng (giờ Việt Nam, cả hai cùng có hoặc cùng null). */
+export interface MemberSettings {
+  quiet_start: string | null;
+  quiet_end: string | null;
+  /** Bản tin buổi tối cho người con (giờ Việt Nam). */
+  digest_enabled: boolean;
+  digest_time: string;
+}
 
 export interface Family {
   id: string;
   parent_title: ParentTitle;
   child_title: ChildTitle;
+  settings: FamilySettings;
   created_at: string;
 }
 
@@ -22,6 +58,8 @@ export interface Member {
   phone: string | null;
   telegram_linked: boolean;
   has_device: boolean;
+  settings: MemberSettings;
+  voice_status: VoiceStatus;
   created_at: string;
 }
 
@@ -84,7 +122,11 @@ export interface AskEvent {
   /** Tên người con đã xem. */
   seen_by: string | null;
   asked_by: string | null;
-  analyzer: 'rules' | 'llm';
+  /** 'note': từ lời con dặn (`note_id`). 'family': từ danh bạ, hồ sơ, lịch hẹn con đã nhập. */
+  analyzer: 'rules' | 'llm' | 'note' | 'family';
+  note_id: string | null;
+  /** Câu trả lời nói về một người trong danh bạ: hiện nút "Gọi {name}" thật to. */
+  call: { name: string; phone: string } | null;
   thread_id: string;
   created_at: string;
   question_text: string | null;
@@ -92,6 +134,8 @@ export interface AskEvent {
   image_url: string | null;
   prescription: Prescription | null;
   feedback: 'correct' | 'wrong' | null;
+  /** Bố mẹ (hoặc con) trả lời "Câu trả lời có giúp không?"; null khi chưa trả lời. */
+  helpful: boolean | null;
   /** Đã chia sẻ lên kho lừa đảo của cộng đồng. */
   reported: boolean;
 }
@@ -99,9 +143,172 @@ export interface AskEvent {
 export interface Reply {
   id: number;
   event_id: string | null;
+  /** Có thể rỗng khi con chỉ gửi lời nhắn thoại. */
   text: string;
   from_name: string;
   at: string;
+  has_audio: boolean;
+  /** Đường dẫn tương đối; tải kèm khoá đăng nhập. */
+  audio_url: string | null;
+  note_id: string | null;
+}
+
+/** Lời con dặn: câu trả lời con viết sẵn (có thể kèm giọng thật) để Hỏi Con trả lời bố mẹ. */
+export interface Note {
+  id: string;
+  question: string;
+  answer: string;
+  has_audio: boolean;
+  /** Đường dẫn tương đối; tải kèm khoá đăng nhập. */
+  audio_url: string | null;
+  source_event_id: string | null;
+  created_by: string | null;
+  use_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NoteInput {
+  question: string;
+  answer: string;
+  audio_base64?: string;
+  /** Chỉ khi sửa: xoá bản ghi giọng đang có. */
+  remove_audio?: boolean;
+  source_event_id?: string | null;
+}
+
+export interface VoiceProfile {
+  /** false: máy chủ chưa có dịch vụ tạo giọng. */
+  enabled: boolean;
+  status: VoiceStatus;
+  provider: string | null;
+  consented_at: string | null;
+  error: string | null;
+  updated_at: string | null;
+}
+
+export interface VoiceScript {
+  consent: string;
+  passage: string;
+  min_seconds: number;
+  max_seconds: number;
+}
+
+export type SpeechSource = { kind: 'reply' | 'note' | 'event'; id: string };
+
+export interface NaturalVoice {
+  id: string;
+  name: string;
+  description: string;
+  gender: string;
+}
+
+/** Các giọng máy chủ có: giọng tự nhiên dựng sẵn, và giọng do máy tạo của từng người con. */
+export interface VoicesInfo {
+  natural_enabled: boolean;
+  natural: NaturalVoice[];
+  clone_enabled: boolean;
+  family: { member_id: string; name: string; status: VoiceStatus }[];
+}
+
+/** Hồ sơ của bố mẹ (máy chủ mã hoá vì là thông tin sức khoẻ). Chuỗi rỗng khi chưa điền. */
+export interface Profile {
+  birth_year: number | null;
+  address: string;
+  health_conditions: string;
+  allergies: string;
+  blood_type: string;
+  hospital: string;
+  /** Nơi đăng ký bảo hiểm; không bao giờ ghi số thẻ. */
+  insurance: string;
+  notes: string;
+  updated_at: string | null;
+}
+
+export type ProfileInput = Omit<Profile, 'updated_at'>;
+
+/** Danh bạ tin cậy: người bố mẹ có thể cần gọi (bác sĩ, hàng xóm, tổ trưởng…). */
+export interface Contact {
+  id: string;
+  name: string;
+  relation: string;
+  phone: string;
+  note: string;
+  /** Hiện trong mục khẩn cấp của thẻ Thông tin. */
+  emergency: boolean;
+  /** Có nút gọi trên màn hình chính của bố mẹ. */
+  show_on_parent_home: boolean;
+  position: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ContactInput {
+  name: string;
+  relation?: string;
+  phone: string;
+  note?: string;
+  emergency?: boolean;
+  show_on_parent_home?: boolean;
+  position?: number;
+}
+
+export interface Appointment {
+  id: string;
+  /** Lịch hẹn của ai (thường là bố mẹ). */
+  member_id: string | null;
+  title: string;
+  place: string;
+  /** ISO 8601 có múi giờ. */
+  starts_at: string;
+  note: string;
+  /** Nhắc trước bao nhiêu phút (tối đa 3 mốc). */
+  reminders: number[];
+  created_by: string | null;
+  created_at: string;
+}
+
+export type CheckinStatus = 'good' | 'tired' | 'unwell' | 'missed';
+
+/** Hỏi thăm một ngày của một người bố mẹ. `day` theo giờ Việt Nam (YYYY-MM-DD). */
+export interface Checkin {
+  id: string;
+  member_id: string;
+  member_name: string;
+  day: string;
+  status: CheckinStatus;
+  answered_at: string | null;
+}
+
+/** Bản tin một ngày cho người con. `text` là đúng câu trong thông báo buổi tối. */
+export interface Digest {
+  day: string;
+  questions: number;
+  answered_by_hoicon: number;
+  forwarded: number;
+  waiting: number;
+  red_alerts: number;
+  checkins: { member_id: string; name: string; status: CheckinStatus }[];
+  tomorrow: { title: string; starts_at: string }[];
+  text: string;
+}
+
+export interface AppointmentInput {
+  member_id?: string | null;
+  title: string;
+  place?: string;
+  starts_at: string;
+  note?: string;
+  reminders?: number[];
+}
+
+export interface SpeechResult {
+  id: string;
+  /** Đường dẫn tương đối, tải không cần khoá. */
+  url: string;
+  /** Giọng máy chủ thực sự dùng: 'child' thì phải hiện nhãn "Giọng con do máy tạo". */
+  voice: 'default' | 'child';
+  speaker: string | null;
 }
 
 export interface ScheduleItem {
@@ -183,4 +390,9 @@ export type PushData =
   | { type: 'escalation'; event_id: string }
   | { type: 'reply'; reply_id: number; event_id: string | null }
   | { type: 'medication'; time: string }
+  | { type: 'appointment'; id: string }
+  | { type: 'checkin'; member_id: string; status: CheckinStatus; day: string }
+  | { type: 'digest'; day: string }
+  /** Lời nhắc hỏi thăm buổi sáng đặt trên máy bố mẹ. */
+  | { type: 'checkin_reminder' }
   | { type: 'device'; member_id: string };

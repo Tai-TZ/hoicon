@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { QuickReplies } from '@/components/child/quick-replies';
 import { EventPhoto } from '@/components/event-photo';
 import { RiskBadge, SignalChips } from '@/components/risk-badge';
-import { Card, Chip, Icon, Txt } from '@/components/ui';
+import { Card, Chip, Icon, TextLink, Txt } from '@/components/ui';
 import { KIND_LABEL } from '@/constants/labels';
 import { Colors, FontSize, RiskTheme, Spacing } from '@/constants/theme';
 import { when } from '@/lib/format';
@@ -67,6 +67,9 @@ export function EventCard({
             </View>
           </View>
           {attention && <QuickReplies event={event} t={t} sentText={sentText} disabled={replying} onSend={onReply} />}
+          {attention && !sentText && (
+            <TextLink label="Nhắn bằng giọng, hoặc lưu thành lời dặn ›" size={FontSize.small} onPress={onOpen} />
+          )}
         </Card>
       )}
     </Pressable>

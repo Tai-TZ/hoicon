@@ -5,16 +5,25 @@ import { Platform } from 'react-native';
 
 import { Colors } from '@/constants/theme';
 import { setPushToken } from '@/lib/api';
+import { clock, dayMonth } from '@/lib/format';
+import { vietnamClockToDevice } from '@/lib/vn-time';
 import type { Titles } from '@/lib/honorific';
-import type { Medication, PushData } from '@/types/api';
+import type { Appointment, Medication, PushData } from '@/types/api';
 
-/** Kênh Android cho cảnh báo Đỏ (máy chủ gửi vào kênh này), nhắc thuốc và tin nhắn thường. */
+/** Kênh Android cho cảnh báo Đỏ (máy chủ gửi vào kênh này), nhắc thuốc, nhắc lịch hẹn và tin nhắn thường. */
 const ALERT_CHANNEL = 'alerts';
 const MEDICATION_CHANNEL = 'medication';
+const APPOINTMENT_CHANNEL = 'appointments';
 const DEFAULT_CHANNEL = 'default';
 const MEDICATION_PREFIX = 'med-';
-// iOS chỉ giữ tối đa 64 lời nhắc đã hẹn.
-const MAX_REMINDERS = 48;
+const APPOINTMENT_PREFIX = 'appt-';
+const CHECKIN_ID = 'checkin-daily';
+/**
+ * iOS chỉ giữ 64 lời nhắc đã hẹn cho mỗi app. Chia ngân sách: hỏi thăm buổi sáng 1, thuốc (lặp hằng ngày,
+ * mỗi giờ uống một lời nhắc) tối đa 24; lịch hẹn dùng phần còn lại, gần nhất trước; chừa vài chỗ trống cho an toàn.
+ */
+const REMINDER_BUDGET = 60;
+const MEDICATION_BUDGET = 24;
 
 export type PermissionState = 'granted' | 'denied' | 'undetermined';
 
@@ -30,6 +39,19 @@ export function pushDataOf(raw: Record<string, unknown> | undefined): PushData |
       return { type: 'reply', reply_id: Number(raw.reply_id) || 0, event_id: eventId };
     case 'medication':
       return typeof raw.time === 'string' ? { type: 'medication', time: raw.time } : null;
+    case 'appointment':
+      return typeof raw.id === 'string' ? { type: 'appointment', id: raw.id } : null;
+    case 'checkin': {
+      const status = raw.status;
+      const valid = status === 'good' || status === 'tired' || status === 'unwell' || status === 'missed';
+      return valid && typeof raw.member_id === 'string' && typeof raw.day === 'string'
+        ? { type: 'checkin', member_id: raw.member_id, status, day: raw.day }
+        : null;
+    }
+    case 'digest':
+      return typeof raw.day === 'string' ? { type: 'digest', day: raw.day } : null;
+    case 'checkin_reminder':
+      return { type: 'checkin_reminder' };
     case 'device':
       return typeof raw.member_id === 'string' ? { type: 'device', member_id: raw.member_id } : null;
     default:
@@ -63,6 +85,7 @@ export function configureNotifications(): void {
       },
     ],
     [MEDICATION_CHANNEL, { name: 'Nhắc uống thuốc', importance: AndroidImportance.HIGH }],
+    [APPOINTMENT_CHANNEL, { name: 'Nhắc lịch hẹn', importance: AndroidImportance.HIGH }],
     [DEFAULT_CHANNEL, { name: 'Tin nhắn trong gia đình', importance: AndroidImportance.HIGH }],
   ];
   channels.forEach(([id, channel]) => {
@@ -117,18 +140,57 @@ export async function registerPushToken(): Promise<void> {
   }
 }
 
+/** "Còn 2 tiếng", "Ngày mai"… cho tiêu đề lời nhắc lịch hẹn. */
+function leadLabel(minutes: number): string {
+  if (minutes <= 0) return 'Đến giờ hẹn rồi';
+  if (minutes < 60) return `Còn ${minutes} phút nữa`;
+  if (minutes < 1440) return `Còn ${Math.round(minutes / 60)} tiếng nữa`;
+  if (minutes < 2880) return 'Ngày mai có hẹn';
+  return `Còn ${Math.round(minutes / 1440)} ngày nữa`;
+}
+
+/** "Nhắc mẹ: Khám tim lúc 08:30 ngày 20/11, ở BV Bạch Mai". */
+export function appointmentText(appointment: Appointment, t: Pick<Titles, 'parent'>): string {
+  const place = appointment.place.trim() ? `, ở ${appointment.place.trim()}` : '';
+  return `Nhắc ${t.parent}: ${appointment.title} lúc ${clock(appointment.starts_at)} ngày ${dayMonth(appointment.starts_at)}${place}`;
+}
+
 /**
- * Đặt lời nhắc uống thuốc hằng ngày ngay trên máy (không cần máy chủ hay tài khoản Apple trả phí).
- * Mỗi giờ uống là một lời nhắc liệt kê các thuốc của giờ đó. Xoá hết lời nhắc cũ rồi đặt lại.
+ * Đặt lời nhắc ngay trên máy (không cần máy chủ hay tài khoản Apple trả phí): uống thuốc hằng ngày,
+ * mỗi giờ uống một lời nhắc liệt kê các thuốc của giờ đó; lịch hẹn theo từng mốc nhắc trước.
+ * Xoá hết lời nhắc cũ của app rồi đặt lại, trong giới hạn 64 lời nhắc của iOS.
  */
-export async function scheduleMedicationReminders(meds: readonly Medication[], t: Pick<Titles, 'parent'>): Promise<void> {
+export async function scheduleReminders(
+  meds: readonly Medication[],
+  appointments: readonly Appointment[],
+  t: Pick<Titles, 'parent'>,
+  /** Giờ hỏi thăm buổi sáng (giờ Việt Nam); null khi gia đình tắt hỏi thăm. */
+  checkinTime: string | null = null,
+): Promise<void> {
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(
     scheduled
-      .filter((n) => n.identifier.startsWith(MEDICATION_PREFIX))
+      .filter(
+        (n) => n.identifier.startsWith(MEDICATION_PREFIX) || n.identifier.startsWith(APPOINTMENT_PREFIX) || n.identifier === CHECKIN_ID,
+      )
       .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
   );
   if ((await notificationPermission()) !== 'granted') return;
+
+  if (checkinTime && /^\d{2}:\d{2}$/.test(checkinTime)) {
+    const { hour, minute } = vietnamClockToDevice(checkinTime);
+    await Notifications.scheduleNotificationAsync({
+      identifier: CHECKIN_ID,
+      content: {
+        title: `Hôm nay ${t.parent} thấy thế nào?`,
+        body: 'Bấm vào đây để trả lời nhé.',
+        data: { type: 'checkin_reminder' },
+        sound: 'default',
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute, channelId: MEDICATION_CHANNEL },
+    });
+  }
+  const checkinSlots = checkinTime ? 1 : 0;
 
   const byTime = new Map<string, Medication[]>();
   for (const med of meds) {
@@ -137,7 +199,7 @@ export async function scheduleMedicationReminders(meds: readonly Medication[], t
       byTime.set(time, [...(byTime.get(time) ?? []), med]);
     }
   }
-  const times = [...byTime.keys()].sort().slice(0, MAX_REMINDERS);
+  const times = [...byTime.keys()].sort().slice(0, MEDICATION_BUDGET);
   for (const time of times) {
     const [hour, minute] = time.split(':').map(Number);
     const list = byTime.get(time) ?? [];
@@ -150,6 +212,28 @@ export async function scheduleMedicationReminders(meds: readonly Medication[], t
         sound: 'default',
       },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute, channelId: MEDICATION_CHANNEL },
+    });
+  }
+
+  // Mỗi lịch hẹn có tối đa 3 mốc nhắc; bỏ mốc đã qua, lấy các mốc gần nhất trong phần ngân sách còn lại.
+  const now = Date.now();
+  const due = appointments
+    .flatMap((appointment) =>
+      appointment.reminders.map((minutes) => ({ appointment, minutes, at: Date.parse(appointment.starts_at) - minutes * 60_000 })),
+    )
+    .filter((r) => Number.isFinite(r.at) && r.at > now + 30_000)
+    .sort((a, b) => a.at - b.at)
+    .slice(0, REMINDER_BUDGET - checkinSlots - times.length);
+  for (const { appointment, minutes, at } of due) {
+    await Notifications.scheduleNotificationAsync({
+      identifier: `${APPOINTMENT_PREFIX}${appointment.id}-${minutes}`,
+      content: {
+        title: leadLabel(minutes),
+        body: appointmentText(appointment, t),
+        data: { type: 'appointment', id: appointment.id },
+        sound: 'default',
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: APPOINTMENT_CHANNEL },
     });
   }
 }

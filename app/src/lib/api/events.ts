@@ -1,6 +1,6 @@
 import type { ImageSource } from 'expo-image';
 
-import { ApiError, authHeaders, request, resolveUrl } from '@/lib/api/client';
+import { ApiError, authedSource, request } from '@/lib/api/client';
 import { photoBase64 } from '@/lib/photo';
 import type { AskEvent, EventKind, ReportResult, Risk } from '@/types/api';
 
@@ -58,6 +58,11 @@ export function sendFeedback(id: string, verdict: 'correct' | 'wrong', note?: st
   });
 }
 
+/** "Câu trả lời có giúp không?": chỉ để đo Hỏi Con có ích không, không gửi thông báo cho ai. */
+export function markHelpful(id: string, helpful: boolean): Promise<AskEvent> {
+  return request<AskEvent>(`/events/${encodeURIComponent(id)}/helpful`, { method: 'POST', body: { helpful } });
+}
+
 /** Chia sẻ chữ của tin lừa đảo (không bao giờ gửi ảnh) lên kho chung của cộng đồng. */
 export function reportEvent(id: string, input: { text?: string; note?: string }): Promise<ReportResult> {
   return request<ReportResult>(`/events/${encodeURIComponent(id)}/report`, {
@@ -72,5 +77,5 @@ export function reportEvent(id: string, input: { text?: string; note?: string })
  */
 export function eventImageSource(event: Pick<AskEvent, 'id' | 'image_url'>): ImageSource | null {
   if (!event.image_url) return null;
-  return { uri: resolveUrl(event.image_url), headers: authHeaders(), cacheKey: `event-${event.id}` };
+  return { ...authedSource(event.image_url), cacheKey: `event-${event.id}` };
 }

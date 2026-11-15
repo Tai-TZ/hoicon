@@ -1,12 +1,20 @@
 import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
-import { type ReactNode, useRef } from 'react';
+import { createContext, type ReactNode, useContext, useRef } from 'react';
 import { type ColorValue, Pressable, StyleSheet, Text, type TextProps, View, type ViewStyle } from 'react-native';
 
 import { type IconName, Icons } from '@/constants/icons';
 import { Colors, Fonts, FontSize, frame, Radius, Spacing, Touch } from '@/constants/theme';
 
 type Weight = keyof typeof Fonts;
+
+/** Hệ số cỡ chữ do người con chọn cho máy bố mẹ (`family.settings.text_scale`); máy con giữ 1. */
+const TextScaleContext = createContext(1);
+export const TextScaleProvider = TextScaleContext.Provider;
+
+export function useTextScale(): number {
+  return useContext(TextScaleContext);
+}
 
 export function Txt({
   size = FontSize.body,
@@ -16,12 +24,13 @@ export function Txt({
   style,
   ...rest
 }: TextProps & { size?: number; weight?: Weight; color?: string; center?: boolean }) {
+  const scaled = size * useTextScale();
   return (
     <Text
       // Máy người lớn tuổi hay đặt cỡ chữ hệ thống rất to; chữ trong app đã to sẵn nên chỉ cho phóng thêm chút.
       maxFontSizeMultiplier={1.15}
       style={[
-        { fontFamily: Fonts[weight], fontSize: size, lineHeight: Math.round(size * 1.35), color },
+        { fontFamily: Fonts[weight], fontSize: scaled, lineHeight: Math.round(scaled * 1.35), color },
         center && styles.center,
         style,
       ]}
@@ -48,7 +57,7 @@ const TONES: Record<Tone, { bg: string; fg: string; border: string }> = {
 const DOUBLE_TAP_GUARD_MS = 700;
 
 /** Bỏ lần chạm thứ hai nếu tới quá sát lần trước; rung nhẹ để biết máy đã nhận. */
-function useGuardedPress(onPress: () => void): () => void {
+export function useGuardedPress(onPress: () => void): () => void {
   const lastPress = useRef(0);
   return () => {
     const now = Date.now();

@@ -1,28 +1,26 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AlertStatusCard } from '@/components/parent/alert-status';
+import { HelpfulRow } from '@/components/parent/helpful-row';
 import { PrescriptionBlock } from '@/components/parent/prescription-block';
-import { RiskBadge, SignalChips } from '@/components/risk-badge';
+import { SonAvatar } from '@/components/art/framed-avatar';
+import { RiskBadge, SignalChips, Stamp } from '@/components/risk-badge';
 import { ScrollWithHint } from '@/components/scroll-with-hint';
 import { BigButton, Card, Txt } from '@/components/ui';
-import { FontSize, RiskTheme, Spacing } from '@/constants/theme';
+import { VoiceLabel } from '@/components/voice-label';
+import { Colors, FontSize, RiskTheme, Riso, Spacing, Touch } from '@/constants/theme';
+import { useFamilySettings } from '@/hooks/use-family-settings';
 import { useLiveEvent } from '@/hooks/use-live-event';
 import { useTitles } from '@/hooks/use-titles';
-import type { Titles } from '@/lib/honorific';
-import { say } from '@/lib/speak';
-import type { AskEvent } from '@/types/api';
+import { prettyPhone } from '@/lib/format';
+import { findNote } from '@/lib/notes';
+import { call, say, speak, type SpokenVoice, stopSpeaking } from '@/lib/speak';
+import { eventUtterance } from '@/lib/utterances';
+import type { AskEvent, Note } from '@/types/api';
 
-function spokenText(event: AskEvent, t: Titles): string {
-  // Việc cần làm đọc trước phần giải thích: đó là thứ bố mẹ cần nghe đầu tiên.
-  const parts = [event.risk === 'red' ? `${t.Parent} ơi, nguy hiểm. ${event.title}` : event.title];
-  if (event.actions.length) parts.push(`${t.Parent} nhớ: ${event.actions.join('. ')}`);
-  parts.push(event.answer);
-  if (event.alert_status === 'delivered' || event.alert_status === 'seen') parts.push(`${t.Child} đã được báo`);
-  if (event.alert_status === 'failed') parts.push(`Chưa báo được cho ${t.child}, ${t.parent} gọi ${t.child} nhé`);
-  return parts.join('. ');
-}
+const HELPFUL_AFTER_MS = 5000;
 
 export function ResultView({
   event: initial,
@@ -37,19 +35,49 @@ export function ResultView({
   onCall: (() => void) | null;
 }) {
   const t = useTitles();
+  const settings = useFamilySettings();
   // Kết quả Đỏ hoặc cần con xem: cập nhật trạng thái "đã báo", "đã xem" vài giây một lần.
   const event = useLiveEvent(initial);
   const risk = RiskTheme[event.risk];
   const isRed = event.risk === 'red';
   const urgentCall = isRed || event.alert_status === 'failed';
+  const fromNote = event.analyzer === 'note';
+  const fromFamily = event.analyzer === 'family';
+  // Câu trả lời nói về một người trong danh bạ (ví dụ "số bác sĩ Hùng"): nút gọi người đó thật to.
+  const contactCall = event.call;
+  // Lời dặn đã trả lời câu này (để phát giọng thật con đã ghi) và giọng vừa đọc (để hiện nhãn).
+  const [note, setNote] = useState<Note | null>(null);
+  const [voice, setVoice] = useState<SpokenVoice | null>(null);
+  // Hỏi "có giúp không" sau khi đọc xong câu trả lời, hoặc sau vài giây nếu đọc lâu.
+  const [askHelpful, setAskHelpful] = useState(false);
+
+  const read = (target: AskEvent, withNote: Note | null) =>
+    speak(eventUtterance(target, t, settings, withNote), { onVoice: setVoice });
 
   // Đọc một lần khi có kết quả. Thông tin gia đình tải lại sau đó không làm đọc lại cả câu trả lời.
-  const titlesAtStart = useRef(t);
+  const startRef = useRef({ t, settings });
   useEffect(() => {
     if (initial.risk === 'red') {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
     }
-    say(spokenText(initial, titlesAtStart.current));
+    const { t: titles, settings: family } = startRef.current;
+    let cancelled = false;
+    const showHelpful = () => {
+      if (!cancelled) setAskHelpful(true);
+    };
+    const start = (found: Note | null) => {
+      if (cancelled) return;
+      setNote(found);
+      speak(eventUtterance(initial, titles, family, found), { onVoice: setVoice, onEnd: showHelpful });
+    };
+    if (initial.note_id) findNote(initial.note_id).then(start);
+    else speak(eventUtterance(initial, titles, family, null), { onVoice: setVoice, onEnd: showHelpful });
+    const timer = setTimeout(showHelpful, HELPFUL_AFTER_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      stopSpeaking();
+    };
   }, [initial]);
 
   // Trạng thái báo con đổi trong lúc bố mẹ đang xem: rung nhẹ, và nói ngay nếu không báo được.
@@ -69,7 +97,19 @@ export function ResultView({
     <View style={styles.root}>
       <ScrollWithHint>
         <Card color={risk.soft} style={styles.mainCard}>
-          <RiskBadge risk={event.risk} size={FontSize.parentBody} />
+          <View style={styles.header}>
+            <SonAvatar size={72} mood={isRed ? 'listening' : 'idle'} animated={false} seed={isRed ? 19 : 7} />
+            <View style={styles.labels}>
+              {fromNote ? (
+                <Stamp label={`Lời ${t.child} dặn`} icon="heart" color={Colors.primary} size={FontSize.parentBody} />
+              ) : fromFamily ? (
+                <Stamp label={`${t.Child} đã lưu`} icon="family" color={Colors.primary} size={FontSize.parentBody} />
+              ) : (
+                <RiskBadge risk={event.risk} size={FontSize.parentBody} />
+              )}
+              <VoiceLabel voice={voice} t={t} />
+            </View>
+          </View>
           <Txt size={30} weight="bold" color={risk.text}>
             {event.title}
           </Txt>
@@ -92,10 +132,22 @@ export function ResultView({
         </Card>
 
         {event.prescription && <PrescriptionBlock prescription={event.prescription} />}
+
+        {askHelpful && <HelpfulRow event={event} t={t} />}
       </ScrollWithHint>
 
       <View style={styles.buttons}>
-        {onCall && (
+        {contactCall && (
+          <BigButton
+            label={`Gọi ${contactCall.name}`}
+            sub={prettyPhone(contactCall.phone)}
+            icon="phone"
+            height={Touch.parentMain}
+            fontSize={28}
+            onPress={() => call(contactCall.phone)}
+          />
+        )}
+        {onCall && (urgentCall || !contactCall) && (
           <BigButton
             label={`Gọi ${t.child}`}
             icon="phone"
@@ -106,7 +158,7 @@ export function ResultView({
           />
         )}
         <View style={styles.row}>
-          <BigButton label="Nghe lại" icon="speaker" tone="paper" vertical height={88} fontSize={20} style={styles.third} onPress={() => say(spokenText(event, t))} />
+          <BigButton label="Nghe lại" icon="speaker" tone="paper" vertical height={88} fontSize={20} style={styles.third} onPress={() => read(event, note)} />
           <BigButton label="Hỏi thêm" icon="mic" tone="coral" vertical height={88} fontSize={20} style={styles.third} onPress={onAskMore} />
           <BigButton label="Xong" icon="check" vertical height={88} fontSize={20} style={styles.third} onPress={onDone} />
         </View>
@@ -118,7 +170,10 @@ export function ResultView({
 const styles = StyleSheet.create({
   root: { flex: 1, gap: Spacing.three },
   third: { flex: 1 },
-  mainCard: { padding: Spacing.three, gap: Spacing.three },
+  // Thẻ kết luận viền mực như con dấu, để nổi hơn các thẻ giải thích bên dưới.
+  mainCard: { padding: Spacing.three, gap: Spacing.three, borderColor: Riso.ink, borderWidth: Riso.outline },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  labels: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
   action: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start' },
   dot: { width: 14, height: 14, borderRadius: 7, marginTop: 11 },
   actionText: { flex: 1 },

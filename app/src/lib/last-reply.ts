@@ -16,7 +16,8 @@ const SHOW_FOR_MS = 6 * 60 * 60 * 1000;
 let loaded = false;
 
 export function spokenReply(reply: Reply, t: Pick<Titles, 'Child' | 'children'>): string {
-  return `${childLabel(t, reply.from_name)} vừa trả lời: ${reply.text}`;
+  const who = childLabel(t, reply.from_name);
+  return reply.text ? `${who} vừa trả lời: ${reply.text}` : `${who} vừa gửi lời nhắn thoại`;
 }
 
 export function saveLastReply(reply: Reply): void {

@@ -6,7 +6,7 @@ import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
 import { useTitles } from '@/hooks/use-titles';
 import { confirmPrescription } from '@/lib/api';
 import { spokenTime } from '@/lib/format';
-import { syncMedications } from '@/lib/medications';
+import { refreshReminders } from '@/lib/reminders';
 import { say } from '@/lib/speak';
 import type { ConfirmResult, Prescription, ScheduleItem } from '@/types/api';
 
@@ -42,7 +42,7 @@ export function PrescriptionBlock({ prescription }: { prescription: Prescription
         setResult(res);
         say(`Lịch uống thuốc của ${t.parent}. ${spokenSchedule(res.schedule)}`);
         // Đặt lại lời nhắc hằng ngày theo lịch mới.
-        syncMedications(t).catch(() => undefined);
+        refreshReminders(t).catch(() => undefined);
       })
       .catch(() => setError(`Chưa lưu được lịch, ${t.parent} bấm Thử lại nhé.`))
       .finally(() => setSending(false));

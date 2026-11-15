@@ -24,8 +24,9 @@ export default function ChildTabs() {
         sceneStyle: { backgroundColor: Colors.bg },
       }}>
       <Tabs.Screen name="index" options={{ title: 'Cảnh báo', tabBarIcon: tabIcon('bell') }} />
-      <Tabs.Screen name="scams" options={{ title: 'Kho lừa đảo', tabBarIcon: tabIcon('shield') }} />
+      <Tabs.Screen name="notes" options={{ title: 'Lời dặn', tabBarIcon: tabIcon('heart') }} />
       <Tabs.Screen name="medicine" options={{ title: 'Tủ thuốc', tabBarIcon: tabIcon('pill') }} />
+      <Tabs.Screen name="scams" options={{ title: 'Lừa đảo', tabBarIcon: tabIcon('shield') }} />
       <Tabs.Screen name="family" options={{ title: 'Gia đình', tabBarIcon: tabIcon('family') }} />
     </Tabs>
   );

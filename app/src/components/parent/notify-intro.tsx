@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { SonAvatar } from '@/components/son-avatar';
+import { SonAvatar } from '@/components/art/framed-avatar';
 import { BigButton, Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
 import { useTitles } from '@/hooks/use-titles';

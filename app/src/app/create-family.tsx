@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SonAvatar } from '@/components/art/framed-avatar';
 import { CheckRow, Field, OptionGroup } from '@/components/form';
 import { BigButton, TextLink, Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
@@ -65,9 +66,12 @@ export default function CreateFamily() {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <TextLink label="‹ Quay lại" onPress={() => router.back()} />
-          <Txt size={FontSize.heading} weight="bold">
-            Tạo gia đình
-          </Txt>
+          <View style={styles.hero}>
+            <SonAvatar size={88} animated={false} seed={17} />
+            <Txt size={FontSize.heading} weight="bold" style={styles.flex}>
+              Tạo gia đình
+            </Txt>
+          </View>
           <Txt color={Colors.textMuted}>
             Bạn cài Hỏi Con trên máy mình trước. Xong bước này, bạn sẽ có mã 6 số để ghép máy của {parentTitle}.
           </Txt>
@@ -144,4 +148,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: Spacing.four, gap: Spacing.three, paddingBottom: Spacing.six },
   submit: { marginTop: Spacing.two },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
 });

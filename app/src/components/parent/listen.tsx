@@ -3,8 +3,8 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { SonAvatar } from '@/components/son-avatar';
-import { BigButton, Txt } from '@/components/ui';
+import { SonAvatar } from '@/components/art/framed-avatar';
+import { BigButton, Txt, useTextScale } from '@/components/ui';
 import { Colors, Fonts, FontSize, Spacing } from '@/constants/theme';
 import { useTitles } from '@/hooks/use-titles';
 import { stopSpeaking } from '@/lib/speak';
@@ -15,6 +15,8 @@ const AUTO_SEND_SECONDS = 3;
 /** Nút Nói: giọng nói thành chữ ngay trên máy, chữ hiện dần; nói xong tự gửi cho agent. */
 export function ListenView({ onSend, onCancel }: { onSend: (text: string) => void; onCancel: () => void }) {
   const t = useTitles();
+  // Ô chữ không dùng Txt nên tự nhân cỡ chữ con chọn cho máy bố mẹ.
+  const scale = useTextScale();
   const [transcript, setTranscript] = useState('');
   const [listening, setListening] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -141,7 +143,7 @@ export function ListenView({ onSend, onCancel }: { onSend: (text: string) => voi
         maxFontSizeMultiplier={1.15}
         placeholder={listening ? `${t.Parent} cứ nói, nói xong ${t.child} tự xem…` : `${t.Parent} cần hỏi gì cứ nói nhé`}
         placeholderTextColor={Colors.hint}
-        style={styles.transcript}
+        style={[styles.transcript, { fontSize: FontSize.heading * scale, lineHeight: Math.round(FontSize.heading * scale * 1.35) }]}
       />
 
       <View style={styles.buttons}>

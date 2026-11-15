@@ -2,6 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { EmptyState } from '@/components/art/empty-state';
 import { Page, TabHeader } from '@/components/child/page';
 import { LoadingDots } from '@/components/loading';
 import { Card, Chip, Icon, SmallButton, Txt } from '@/components/ui';
@@ -48,7 +49,7 @@ export default function MedicineTab() {
       tab
       refreshing={refreshing}
       onRefresh={refresh}
-      header={<TabHeader title="Tủ thuốc" subtitle={`Thuốc ${t.parent} đang dùng`} right={<SmallButton label="Thêm" icon="plus" onPress={openNew} />} />}>
+      header={<TabHeader seed={23} title="Tủ thuốc" subtitle={`Thuốc ${t.parent} đang dùng`} right={<SmallButton label="Thêm" icon="plus" onPress={openNew} />} />}>
       <Txt size={FontSize.small} color={Colors.textMuted}>
         Đơn đang dùng được nhắc trên máy của {t.parent} đúng giờ mỗi ngày. Lịch chỉ để nhắc, không thay lời dặn của bác sĩ.
       </Txt>
@@ -59,13 +60,13 @@ export default function MedicineTab() {
       )}
       {list === null && !error && <LoadingDots />}
       {list?.length === 0 && (
-        <Card>
-          <Txt weight="bold">Chưa có đơn thuốc nào</Txt>
-          <Txt color={Colors.textMuted}>
-            Thêm đơn để máy của {t.parent} nhắc uống thuốc. {t.Parent} chụp đơn thuốc gửi Hỏi Con thì đơn cũng hiện ở đây.
-          </Txt>
-          <SmallButton label="Thêm đơn thuốc" icon="plus" tone="primary" onPress={openNew} />
-        </Card>
+        <EmptyState
+          figure="parent"
+          seed={23}
+          title="Chưa có đơn thuốc nào"
+          body={`Thêm đơn để máy của ${t.parent} nhắc uống thuốc. ${t.Parent} chụp đơn thuốc gửi Hỏi Con thì đơn cũng hiện ở đây.`}
+          action={<SmallButton label="Thêm đơn thuốc" icon="plus" tone="primary" onPress={openNew} />}
+        />
       )}
       {list?.map((prescription) => (
         <PrescriptionCard

@@ -9,14 +9,14 @@ import { ListenView } from '@/components/parent/listen';
 import { NotifyIntro } from '@/components/parent/notify-intro';
 import { ProcessingView } from '@/components/parent/processing';
 import { ResultView } from '@/components/parent/result';
-import { SonAvatar } from '@/components/son-avatar';
+import { SonAvatar } from '@/components/art/framed-avatar';
 import { BigButton, Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
 import { useNotificationPermission } from '@/hooks/use-notification-permission';
 import { useTitles } from '@/hooks/use-titles';
 import { ApiError, ask } from '@/lib/api';
 import type { Titles } from '@/lib/honorific';
-import { syncMedications } from '@/lib/medications';
+import { refreshReminders } from '@/lib/reminders';
 import { pickPhoto } from '@/lib/photo';
 import { call, say, stopSpeaking } from '@/lib/speak';
 import { StorageKeys } from '@/lib/storage-keys';
@@ -86,7 +86,7 @@ export default function ParentScreen() {
     request()
       .then((state) => {
         // Có quyền rồi thì đặt lời nhắc uống thuốc ngay.
-        if (state === 'granted') syncMedications({ parent: t.parent }).catch(() => undefined);
+        if (state === 'granted') refreshReminders(t).catch(() => undefined);
       })
       .catch(() => undefined);
   };
@@ -144,16 +144,15 @@ export default function ParentScreen() {
     <SafeAreaView style={styles.screen}>
       {stage.name === 'home' && (
         <ParentHome
-          onCamera={() => capture('camera')}
-          onLibrary={() => capture('library')}
-          onSpeak={() => {
+          onAsk={() => {
             setThreadId(null);
             setStage({ name: 'listen' });
           }}
-          onCall={callChild}
-          onMedications={() => {
+          onCamera={() => capture('camera')}
+          onLibrary={() => capture('library')}
+          onOpen={(place) => {
             stopSpeaking();
-            router.push('/parent/medications');
+            router.push(`/parent/${place}`);
           }}
         />
       )}

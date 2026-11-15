@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ParentAvatar } from '@/components/art/framed-avatar';
 import { LoadingDots } from '@/components/loading';
 import { CodeBoxes, Keypad } from '@/components/onboarding/keypad';
 import { TextLink, Txt } from '@/components/ui';
@@ -66,6 +67,12 @@ export default function Join() {
         <TextLink label="‹ Quay lại" onPress={() => router.back()} />
       </View>
       <View style={styles.top}>
+        {/* Màn hình cao thì có hình bố mẹ; máy nhỏ ưu tiên chỗ cho bàn phím số. */}
+        {height >= 760 && (
+          <View style={styles.hero}>
+            <ParentAvatar size={96} animated={false} />
+          </View>
+        )}
         <Txt size={FontSize.heading} weight="bold" center>
           Nhập mã ghép máy
         </Txt>
@@ -103,4 +110,5 @@ const styles = StyleSheet.create({
   header: { alignItems: 'flex-start' },
   top: { flex: 1, justifyContent: 'center', gap: Spacing.three },
   status: { minHeight: 64, alignItems: 'center', justifyContent: 'center' },
+  hero: { alignItems: 'center' },
 });

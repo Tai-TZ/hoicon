@@ -10,6 +10,12 @@ export const StorageKeys = {
   /** Câu người con đã trả lời cho từng cảnh báo (chỉ lưu trên máy con). */
   sentReplies: 'hoicon.sentReplies',
   medications: 'hoicon.medications',
+  /** Danh bạ tin cậy, lịch hẹn, hồ sơ bố mẹ: lưu bản sao để thẻ Thông tin mở được cả khi mất mạng. */
+  contacts: 'hoicon.contacts',
+  appointments: 'hoicon.appointments',
+  profiles: 'hoicon.profiles',
+  /** Ngày (giờ Việt Nam) máy bố mẹ đã hiện màn hình hỏi thăm, để không hỏi hai lần trong ngày. */
+  checkinAskedDay: 'hoicon.checkinAskedDay',
   /** Bố mẹ đã xem màn hình giải thích thông báo. */
   notifyIntroDone: 'hoicon.notifyIntroDone',
 } as const;

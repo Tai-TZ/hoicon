@@ -3,32 +3,37 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { SonAvatar } from '@/components/son-avatar';
+import { SonAvatar } from '@/components/art/framed-avatar';
 import { BigButton, Card, Txt } from '@/components/ui';
+import { VoiceLabel } from '@/components/voice-label';
 import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
 import { useIncomingReplies } from '@/hooks/use-incoming-replies';
 import { useTitles } from '@/hooks/use-titles';
 import { childLabel } from '@/lib/honorific';
-import { saveLastReply, spokenReply } from '@/lib/last-reply';
-import { call, say, stopSpeaking } from '@/lib/speak';
+import { saveLastReply } from '@/lib/last-reply';
+import { call, speak, type SpokenVoice, stopSpeaking } from '@/lib/speak';
+import { replyUtterance } from '@/lib/utterances';
 import type { Reply } from '@/types/api';
 
 /**
- * Con vừa trả lời thì hiện thẻ nổi trên mọi màn hình của máy bố mẹ, rung và đọc to.
- * Nhận câu mới qua `useIncomingReplies` (hỏi định kỳ + hỏi ngay khi có thông báo đẩy).
+ * Con vừa trả lời thì hiện thẻ nổi trên mọi màn hình của máy bố mẹ, rung và đọc to
+ * (lời nhắn thoại thì phát giọng thật của con). Nhận câu mới qua `useIncomingReplies`.
  */
 export function ChildReplyOverlay() {
   const insets = useSafeAreaInsets();
   const t = useTitles();
   const [reply, setReply] = useState<Reply | null>(null);
+  const [voice, setVoice] = useState<SpokenVoice | null>(null);
 
   useIncomingReplies((replies, fresh) => {
     // Câu tới lúc app đang tắt đã lâu: chỉ hiện ở màn hình chính, không bật thẻ và không đọc to.
     saveLastReply(replies[replies.length - 1]);
     if (!fresh.length) return;
-    setReply(fresh[fresh.length - 1]);
+    const latest = fresh[fresh.length - 1];
+    setReply(latest);
+    setVoice(null);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
-    say(fresh.map((r) => spokenReply(r, t)).join('. '));
+    speak(replyUtterance(latest, t), { onVoice: setVoice });
   });
 
   if (!reply) return null;
@@ -43,10 +48,17 @@ export function ChildReplyOverlay() {
             {childLabel(t, reply.from_name)} vừa trả lời:
           </Txt>
         </View>
-        <Txt size={32} weight="bold">
-          “{reply.text}”
-        </Txt>
-        <BigButton label="Nghe lại" icon="speaker" height={84} onPress={() => say(spokenReply(reply, t))} />
+        {reply.text ? (
+          <Txt size={32} weight="bold">
+            “{reply.text}”
+          </Txt>
+        ) : (
+          <Txt size={FontSize.parentLarge} weight="bold">
+            Lời nhắn thoại của {t.child}
+          </Txt>
+        )}
+        <VoiceLabel voice={voice} t={t} />
+        <BigButton label="Nghe lại" icon="speaker" height={84} onPress={() => speak(replyUtterance(reply, t), { onVoice: setVoice })} />
         {phone && <BigButton label={`Gọi ${t.child}`} icon="phone" tone="paper" height={Touch.parent} onPress={() => call(phone)} />}
         <BigButton
           label="Đóng"

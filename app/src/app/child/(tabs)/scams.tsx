@@ -2,6 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { EmptyState } from '@/components/art/empty-state';
 import { Page, TabHeader } from '@/components/child/page';
 import { ScamCheckBox } from '@/components/child/scam-check';
 import { ScamPatternList } from '@/components/child/scam-patterns';
@@ -62,7 +63,7 @@ export default function ScamsTab() {
   };
 
   return (
-    <Page tab refreshing={refreshing} onRefresh={refresh} header={<TabHeader title="Kho lừa đảo" subtitle="Tra cứu và học cách nhận ra" />}>
+    <Page tab refreshing={refreshing} onRefresh={refresh} header={<TabHeader seed={19} title="Kho lừa đảo" subtitle="Tra cứu và học cách nhận ra" />}>
       <ScamCheckBox />
 
       <SectionTitle>{`Tin lừa đảo ${t.parent} đã gặp`}</SectionTitle>
@@ -73,9 +74,7 @@ export default function ScamsTab() {
       )}
       {history === null && !error && <LoadingDots />}
       {history?.length === 0 && (
-        <Card>
-          <Txt color={Colors.textMuted}>Chưa có tin lừa đảo nào. Khi {t.parent} gửi tin đáng ngờ, tin đó sẽ được lưu ở đây.</Txt>
-        </Card>
+        <EmptyState seed={19} title="Chưa có tin lừa đảo nào" body={`Khi ${t.parent} gửi tin đáng ngờ, tin đó sẽ được lưu ở đây.`} />
       )}
       {history?.map((event) => (
         <Pressable

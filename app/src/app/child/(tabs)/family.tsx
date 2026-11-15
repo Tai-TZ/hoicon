@@ -1,30 +1,36 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { CheckinStrip } from '@/components/child/checkin-status';
+import { InfoEntry } from '@/components/child/info-entry';
 import { MemberRow } from '@/components/child/member-row';
 import { Page, TabHeader } from '@/components/child/page';
 import { Card, Icon, SectionTitle, SmallButton, TextLink, Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { useFamilySettings } from '@/hooks/use-family-settings';
+import { useNow } from '@/hooks/use-now';
+import { useStore } from '@/hooks/use-store';
 import { useTitles } from '@/hooks/use-titles';
-import { ApiError, errorMessage, linkTelegram } from '@/lib/api';
-import { confirm } from '@/lib/confirm';
+import { checkinStore, syncCheckins } from '@/lib/checkins';
 import { useSession } from '@/lib/session';
-import { signOutThisDevice } from '@/lib/sign-out-device';
 
-/** Thẻ "Gia đình": người trong nhà, ghép máy, cách xưng hô, Telegram, quyền riêng tư, rời và xoá gia đình. */
+/** Thẻ "Gia đình": người trong nhà, ghép máy, cách xưng hô, và lối vào Cài đặt. */
 export default function FamilyTab() {
   const router = useRouter();
   const t = useTitles();
-  const { member: self, members, refresh, signOut } = useSession();
+  const { member: self, members, refresh } = useSession();
   const [refreshing, setRefreshing] = useState(false);
-  const [telegramBusy, setTelegramBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+
+  const settings = useFamilySettings();
+  const checkins = useStore(checkinStore);
+  const now = useNow();
 
   // Quay lại thẻ này (sau khi ghép máy, sửa người): tải lại để thấy trạng thái mới.
   useFocusEffect(
     useCallback(() => {
       refresh().catch(() => undefined);
+      syncCheckins().catch(() => undefined);
     }, [refresh]),
   );
 
@@ -33,36 +39,66 @@ export default function FamilyTab() {
     refresh().finally(() => setRefreshing(false));
   };
 
-  const openTelegram = () => {
-    setTelegramBusy(true);
-    setNotice(null);
-    linkTelegram()
-      .then(({ url }) => Linking.openURL(url))
-      .catch((e: unknown) =>
-        setNotice(
-          e instanceof ApiError && e.kind === 'unavailable'
-            ? 'Máy chủ chưa bật Telegram. Bạn vẫn nhận cảnh báo trong app.'
-            : errorMessage(e, 'Chưa mở được Telegram.'),
-        ),
-      )
-      .finally(() => setTelegramBusy(false));
-  };
-
-  const leaveDevice = async () => {
-    const ok = await confirm({
-      title: 'Đăng xuất máy này?',
-      message: 'Máy này sẽ không nhận cảnh báo nữa. Gia đình và máy của người khác không bị ảnh hưởng.',
-      confirmLabel: 'Đăng xuất',
-      destructive: true,
-    });
-    if (ok) await signOutThisDevice(signOut);
-  };
-
+  const openSettings = () => router.push('/child/settings');
   const parents = members.filter((m) => m.role === 'parent');
   const children = members.filter((m) => m.role === 'child');
 
   return (
-    <Page tab refreshing={refreshing} onRefresh={pull} header={<TabHeader title="Gia đình" />}>
+    <Page
+      tab
+      refreshing={refreshing}
+      onRefresh={pull}
+      header={<TabHeader seed={29} title="Gia đình" right={<SmallButton label="Cài đặt" icon="settings" onPress={openSettings} />} />}>
+      <Pressable accessibilityRole="button" onPress={openSettings}>
+        <Card color={Colors.primarySoft}>
+          <View style={styles.row}>
+            <Icon name="settings" size={22} color={Colors.primary} />
+            <Txt weight="bold" style={styles.flex}>
+              Cài đặt
+            </Txt>
+            <Icon name="chevron" size={16} color={Colors.primary} />
+          </View>
+          <Txt size={FontSize.small} color={Colors.textMuted}>
+            Giọng đọc, tốc độ và cỡ chữ trên máy của {t.parent}; giờ yên lặng; giọng của bạn; Telegram; dữ liệu.
+          </Txt>
+        </Card>
+      </Pressable>
+
+      {settings.checkin_enabled && parents.length > 0 && checkins && (
+        <>
+          <SectionTitle>Hỏi thăm 14 ngày qua</SectionTitle>
+          <Card>
+            <CheckinStrip t={t} list={checkins} now={now} />
+          </Card>
+        </>
+      )}
+
+      <SectionTitle>{`Thông tin để Hỏi Con trả lời ${t.parent}`}</SectionTitle>
+      {parents.map((parent, index) => (
+        <InfoEntry
+          key={parent.id}
+          icon="medical"
+          seed={31 + index}
+          title={parents.length > 1 ? `Hồ sơ của ${parent.display_name}` : `Hồ sơ của ${t.parent}`}
+          why={`Bệnh, dị ứng, nơi khám quen… Hỏi Con trả lời ngay khi ${t.parent} hỏi, và hiện trên thẻ Thông tin để đưa người giúp.`}
+          onPress={() => router.push({ pathname: '/child/profile/[memberId]', params: { memberId: parent.id } })}
+        />
+      ))}
+      <InfoEntry
+        icon="contacts"
+        seed={37}
+        title="Danh bạ tin cậy"
+        why={`Bác sĩ, hàng xóm, họ hàng… ${t.Parent} hỏi số ai, Hỏi Con trả lời ngay kèm nút gọi to.`}
+        onPress={() => router.push('/child/contacts')}
+      />
+      <InfoEntry
+        icon="calendar"
+        seed={41}
+        title="Lịch hẹn"
+        why={`Lịch khám, lấy thuốc… Máy ${t.parent} nhắc trước giờ, kể cả khi mất mạng.`}
+        onPress={() => router.push('/child/appointments')}
+      />
+
       <Card>
         <View style={styles.row}>
           <View style={styles.flex}>
@@ -87,41 +123,6 @@ export default function FamilyTab() {
           onEdit={() => router.push({ pathname: '/child/member/[id]', params: { id: member.id } })}
         />
       ))}
-
-      <SectionTitle>Nhận cảnh báo</SectionTitle>
-      <Card>
-        <View style={styles.row}>
-          <Icon name="send" size={22} color={Colors.primary} />
-          <Txt weight="bold" style={styles.flex}>
-            Telegram
-          </Txt>
-        </View>
-        <Txt size={FontSize.small} color={Colors.textMuted}>
-          {self?.telegram_linked
-            ? 'Đã liên kết. Cảnh báo Đỏ cũng được gửi qua Telegram cho bạn.'
-            : 'Không bắt buộc. Liên kết để nhận thêm cảnh báo qua Telegram, phòng khi thông báo của app bị tắt.'}
-        </Txt>
-        <SmallButton
-          label={telegramBusy ? 'Đang mở…' : self?.telegram_linked ? 'Liên kết lại' : 'Liên kết Telegram'}
-          icon="link"
-          disabled={telegramBusy}
-          onPress={openTelegram}
-        />
-        {!!notice && (
-          <Txt size={FontSize.small} color={Colors.textMuted}>
-            {notice}
-          </Txt>
-        )}
-      </Card>
-
-      <SectionTitle>Dữ liệu</SectionTitle>
-      <Card>
-        <SmallButton label="Hỏi Con giữ dữ liệu thế nào" icon="lock" onPress={() => router.push('/privacy')} />
-        <SmallButton label="Đăng xuất máy này" icon="logout" onPress={() => void leaveDevice()} />
-      </Card>
-      <View style={styles.danger}>
-        <TextLink label="Xoá cả gia đình và mọi dữ liệu" color={Colors.dangerText} center onPress={() => router.push('/child/delete-family')} />
-      </View>
     </Page>
   );
 }
@@ -129,5 +130,4 @@ export default function FamilyTab() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   flex: { flex: 1 },
-  danger: { alignItems: 'center', marginTop: Spacing.three },
 });

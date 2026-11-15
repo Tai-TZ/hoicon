@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { EmptyState } from '@/components/art/empty-state';
 import { LoadingDots } from '@/components/loading';
 import { ScrollWithHint } from '@/components/scroll-with-hint';
 import { BigButton, Card, Chip, Txt } from '@/components/ui';
@@ -34,10 +35,10 @@ export default function MedicationsScreen() {
   const [offline, setOffline] = useState(false);
 
   useEffect(() => {
-    syncMedications({ parent: t.parent })
+    syncMedications()
       .then(() => setOffline(false))
       .catch(() => setOffline(true));
-  }, [t.parent]);
+  }, []);
 
   const slots = slotsOf(meds ?? []);
   const nowDate = new Date(now);
@@ -75,14 +76,12 @@ export default function MedicationsScreen() {
           </Card>
         )}
         {meds !== null && slots.length === 0 && (
-          <Card>
-            <Txt size={FontSize.parentLarge} weight="bold">
-              Chưa có thuốc nào
-            </Txt>
-            <Txt size={FontSize.parentBody} color={Colors.textMuted}>
-              Khi {t.child} thêm đơn thuốc, giờ uống sẽ hiện ở đây và máy sẽ nhắc {t.parent}.
-            </Txt>
-          </Card>
+          <EmptyState
+            large
+            figure="parent"
+            title="Chưa có thuốc nào"
+            body={`Khi ${t.child} thêm đơn thuốc, giờ uống sẽ hiện ở đây và máy sẽ nhắc ${t.parent}.`}
+          />
         )}
         {slots.map((slot, index) => (
           <SlotCard key={slot.time} slot={slot} state={index === nextIndex ? 'next' : nextIndex === -1 || index < nextIndex ? 'past' : 'later'} />

@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { SonAvatar } from '@/components/son-avatar';
+import { FamilyHero } from '@/components/art/family-hero';
 import { BigButton, TextLink, Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
 
@@ -16,7 +16,7 @@ export default function Welcome() {
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.top}>
-        <SonAvatar size={170} />
+        <FamilyHero size={160} />
         <Txt size={FontSize.display} weight="bold">
           Hỏi Con
         </Txt>

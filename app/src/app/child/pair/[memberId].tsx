@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Page } from '@/components/child/page';
 import { LoadingDots } from '@/components/loading';
-import { SonAvatar } from '@/components/son-avatar';
+import { SonAvatar } from '@/components/art/framed-avatar';
 import { BigButton, Card, SmallButton, Txt } from '@/components/ui';
 import { Colors, Fonts, FontSize, Spacing, Touch } from '@/constants/theme';
 import { useFocusedPolling } from '@/hooks/use-focused-polling';

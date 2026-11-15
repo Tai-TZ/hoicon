@@ -2,10 +2,11 @@ import { Stack, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 
 import { Colors, Fonts, FontSize } from '@/constants/theme';
-import { useNotificationTaps, usePushRegistration } from '@/hooks/use-notifications';
+import { useNotificationReceived, useNotificationTaps, usePushRegistration } from '@/hooks/use-notifications';
+import { syncCheckins } from '@/lib/checkins';
 import { loadSentReplies } from '@/lib/sent-replies';
 
-/** Máy con: bốn thẻ chính, và các màn hình chi tiết mở chồng lên (có nút quay lại của hệ thống). */
+/** Máy con: năm thẻ chính, và các màn hình chi tiết mở chồng lên (có nút quay lại của hệ thống). */
 export default function ChildLayout() {
   const router = useRouter();
 
@@ -16,13 +17,24 @@ export default function ChildLayout() {
   usePushRegistration();
 
   // Bấm vào thông báo (kể cả khi app đang tắt): cảnh báo thì mở thẳng cảnh báo đó;
-  // "có máy mới vào gia đình" thì mở thẻ Gia đình để gỡ ngay nếu không phải người nhà.
+  // "có máy mới vào gia đình" thì mở thẻ Gia đình để gỡ ngay nếu không phải người nhà;
+  // hỏi thăm (không khoẻ, chưa trả lời) mở thẻ Cảnh báo có tình trạng sáng nay; bản tin mở "Hôm nay".
   useNotificationTaps((data) => {
     if (data.type === 'alert' || data.type === 'escalation') {
       router.push({ pathname: '/child/event/[id]', params: { id: data.event_id } });
     } else if (data.type === 'device') {
       router.push('/child/family');
+    } else if (data.type === 'checkin') {
+      router.navigate('/child');
+      syncCheckins().catch(() => undefined);
+    } else if (data.type === 'digest') {
+      router.push({ pathname: '/child/digest', params: { day: data.day } });
     }
+  });
+
+  // Đang mở app mà bố mẹ vừa trả lời hỏi thăm (hoặc quá giờ chưa trả lời): cập nhật tình trạng ngay.
+  useNotificationReceived((data) => {
+    if (data.type === 'checkin') syncCheckins().catch(() => undefined);
   });
 
   return (
@@ -41,6 +53,15 @@ export default function ChildLayout() {
       <Stack.Screen name="pair/[memberId]" options={{ title: 'Ghép máy', presentation: 'modal' }} />
       <Stack.Screen name="prescription/[id]" options={{ title: 'Đơn thuốc' }} />
       <Stack.Screen name="member/[id]" options={{ title: 'Người trong gia đình' }} />
+      <Stack.Screen name="note/[id]" options={{ title: 'Lời dặn' }} />
+      <Stack.Screen name="settings" options={{ title: 'Cài đặt' }} />
+      <Stack.Screen name="voice" options={{ title: 'Ghi giọng của bạn' }} />
+      <Stack.Screen name="digest" options={{ title: 'Hôm nay' }} />
+      <Stack.Screen name="profile/[memberId]" options={{ title: 'Hồ sơ' }} />
+      <Stack.Screen name="contacts" options={{ title: 'Danh bạ tin cậy' }} />
+      <Stack.Screen name="contact/[id]" options={{ title: 'Người tin cậy' }} />
+      <Stack.Screen name="appointments" options={{ title: 'Lịch hẹn' }} />
+      <Stack.Screen name="appointment/[id]" options={{ title: 'Lịch hẹn' }} />
       <Stack.Screen name="titles" options={{ title: 'Cách xưng hô' }} />
       <Stack.Screen name="delete-family" options={{ title: 'Xoá gia đình' }} />
     </Stack>

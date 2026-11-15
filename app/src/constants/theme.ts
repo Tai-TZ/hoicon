@@ -26,9 +26,10 @@ export const Colors = {
   hint: '#8E8780',
   line: '#D9D3C8',
   overlay: 'rgba(29, 43, 58, 0.55)',
-  // Màu da của nhân vật người con (chỉ dùng trong hình vẽ).
+  // Màu da của nhân vật (chỉ dùng trong hình vẽ).
   skin: '#FFD8BE',
-  skinBg: '#FFE9D6',
+  // Sỏi trang trí: xanh ngọc sẫm hơn màu chính một chút, như mực in đè.
+  pebble: '#0A5A55',
 } as const;
 
 export const Fonts = {
@@ -77,6 +78,30 @@ export const frame: ViewStyle = {
   borderColor: Colors.line,
   borderRadius: Radius.card,
 };
+
+/**
+ * Bản in riso theo icon app: giọt bạc hà mềm sau khung tròn, khe kem, viền mực sắc, nền đào bên trong,
+ * vài viên sỏi xanh sẫm và chấm cam in đè (chỗ chồng màu sẫm lại nhờ phép nhân màu, không thêm màu mới).
+ * Số đo nét tính trong khung vẽ 200 đơn vị của hình minh hoạ.
+ */
+export const Riso = {
+  blob: Colors.teal,
+  peach: Colors.coralSoft,
+  pebble: Colors.pebble,
+  dot: Colors.coral,
+  ink: Colors.text,
+  paper: Colors.bg,
+  /** Độ đậm khi in đè (sỏi, nhãn dạng con dấu). */
+  overprint: 0.88,
+  /** Nét mực của khung và nhân vật. */
+  outline: 2.4,
+  /** Vòng kem giữa giọt bạc hà và viền mực. */
+  gap: 4,
+  /** Nhãn mức nguy hiểm đóng như con dấu: nghiêng nhẹ, lớp màu lệch phía sau. */
+  stampTilt: '-2.5deg',
+  stampOffset: 2.5,
+  stampUnder: 0.35,
+} as const;
 
 export const RiskTheme: Record<Risk, { label: string; solid: string; soft: string; text: string }> = {
   red: { label: 'NGUY HIỂM', solid: Colors.danger, soft: Colors.dangerSoft, text: Colors.dangerText },

@@ -20,6 +20,43 @@ export function spokenTime(hhmm: string): string {
   return m ? `${h} giờ ${pad(m)}` : `${h} giờ`;
 }
 
+const WEEKDAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+
+/** "20/11" (không thêm số 0, như cách viết thường ngày). */
+export function dayMonth(iso: string): string {
+  const d = parse(iso);
+  return d ? `${d.getDate()}/${d.getMonth() + 1}` : '';
+}
+
+/** "Hôm nay", "Ngày mai", hoặc "Thứ Năm 20/11". */
+export function dayLabel(iso: string, now: Date = new Date()): string {
+  const d = parse(iso);
+  if (!d) return '';
+  const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((start(d) - start(now)) / 86_400_000);
+  if (days === 0) return 'Hôm nay';
+  if (days === 1) return 'Ngày mai';
+  if (days === -1) return 'Hôm qua';
+  return `${WEEKDAYS[d.getDay()]} ${dayMonth(iso)}`;
+}
+
+/** "Thứ Năm, 20/11/2026" */
+export function longDate(iso: string): string {
+  const d = parse(iso);
+  return d ? `${WEEKDAYS[d.getDay()]}, ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}` : '';
+}
+
+/** Thời điểm có múi giờ của máy, ví dụ "2026-11-20T08:30:00+07:00" (máy chủ cần ISO 8601 có múi giờ). */
+export function isoWithOffset(date: Date): string {
+  const offset = -date.getTimezoneOffset();
+  const sign = offset >= 0 ? '+' : '-';
+  const abs = Math.abs(offset);
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}:00${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`
+  );
+}
+
 /** "14/11" */
 export function shortDate(iso: string): string {
   const d = parse(iso);

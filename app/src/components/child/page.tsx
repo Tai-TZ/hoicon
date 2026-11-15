@@ -2,13 +2,15 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { FramedAvatar } from '@/components/art/framed-avatar';
 import { Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 
-/** Tiêu đề của một thẻ trên máy con: tên mục, dòng phụ, nút bên phải. */
-export function TabHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
+/** Tiêu đề của một thẻ trên máy con: hình đại diện nhỏ trong khung tròn, tên mục, dòng phụ, nút bên phải. */
+export function TabHeader({ title, subtitle, right, seed = 7 }: { title: string; subtitle?: string; right?: ReactNode; seed?: number }) {
   return (
     <View style={styles.header}>
+      <FramedAvatar size={52} animated={false} seed={seed} />
       <View style={styles.headerText}>
         <Txt size={FontSize.heading} weight="bold">
           {title}

@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, TextInput, type TextInputProps, View } from 'react-native';
 
 import { Icon, Txt } from '@/components/ui';
 import { Colors, Fonts, FontSize, Radius, Spacing, Touch } from '@/constants/theme';
@@ -98,6 +98,103 @@ export function CheckRow({ checked, onChange, children }: { checked: boolean; on
   );
 }
 
+/** Bật/tắt một tuỳ chọn, kèm dòng giải thích bằng lời thường. */
+export function SwitchRow({
+  label,
+  hint,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  value: boolean;
+  disabled?: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <View style={[styles.switchRow, disabled && styles.disabled]}>
+      <View style={styles.checkText}>
+        <Txt weight="semibold">{label}</Txt>
+        {!!hint && (
+          <Txt size={FontSize.small} color={Colors.textMuted}>
+            {hint}
+          </Txt>
+        )}
+      </View>
+      <Switch
+        accessibilityLabel={label}
+        value={value}
+        disabled={disabled}
+        onValueChange={(next) => {
+          Haptics.selectionAsync().catch(() => undefined);
+          onChange(next);
+        }}
+        trackColor={{ false: Colors.line, true: Colors.primary }}
+        thumbColor={Colors.white}
+        ios_backgroundColor={Colors.line}
+      />
+    </View>
+  );
+}
+
+/** Tăng giảm một số trong khoảng cho trước bằng hai nút to (không cần kéo thanh trượt). */
+export function Stepper({
+  label,
+  valueLabel,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+}: {
+  label: string;
+  valueLabel: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (value: number) => void;
+}) {
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const change = (delta: number) => {
+    const next = round(Math.min(max, Math.max(min, value + delta)));
+    if (next === value) return;
+    Haptics.selectionAsync().catch(() => undefined);
+    onChange(next);
+  };
+  return (
+    <View style={styles.field}>
+      <Txt weight="semibold">{label}</Txt>
+      <View style={styles.stepper}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Chậm hơn"
+          disabled={value <= min}
+          onPress={() => change(-step)}
+          style={[styles.stepButton, value <= min && styles.disabled]}>
+          <Txt size={FontSize.heading} weight="bold" color={Colors.primary}>
+            −
+          </Txt>
+        </Pressable>
+        <Txt weight="bold" center style={styles.stepValue} accessibilityLiveRegion="polite">
+          {valueLabel}
+        </Txt>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Nhanh hơn"
+          disabled={value >= max}
+          onPress={() => change(step)}
+          style={[styles.stepButton, value >= max && styles.disabled]}>
+          <Txt size={FontSize.heading} weight="bold" color={Colors.primary}>
+            +
+          </Txt>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   field: { gap: Spacing.one + Spacing.half },
   input: {
@@ -141,4 +238,18 @@ const styles = StyleSheet.create({
   },
   boxChecked: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   checkText: { flex: 1 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  disabled: { opacity: 0.45 },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  stepButton: {
+    width: Touch.child,
+    height: Touch.child,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radius.pill,
+    borderWidth: 1.5,
+    borderColor: Colors.line,
+    backgroundColor: Colors.surface,
+  },
+  stepValue: { flex: 1 },
 });

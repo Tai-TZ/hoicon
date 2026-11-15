@@ -19,7 +19,7 @@ import { askerLabel, type Titles } from '@/lib/honorific';
 import { call } from '@/lib/speak';
 import type { AskEvent } from '@/types/api';
 
-const ANALYZER_LABEL: Record<AskEvent['analyzer'], string> = { rules: 'theo luật có sẵn', llm: 'theo AI' };
+const ANALYZER_LABEL: Record<AskEvent['analyzer'], string> = { rules: 'theo luật có sẵn', llm: 'theo AI', note: 'theo lời dặn', family: 'theo thông tin gia đình' };
 
 /** Chi tiết một câu hỏi: ảnh, câu trả lời, dấu hiệu, trả lời bố mẹ, chấm đúng sai, báo cáo cộng đồng. */
 export default function EventDetail() {

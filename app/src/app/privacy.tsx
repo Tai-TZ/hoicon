@@ -13,7 +13,8 @@ const SECTIONS: { icon: IconName; title: string; lines: string[] }[] = [
     lines: [
       'Tên, cách xưng hô và số điện thoại của người trong gia đình.',
       'Câu bố mẹ hỏi, ảnh bố mẹ chụp gửi, và câu trả lời của Hỏi Con.',
-      'Lời con nhắn lại và lịch uống thuốc.',
+      'Lời con nhắn lại (cả lời nhắn thoại), lời con dặn và lịch uống thuốc.',
+      'Hồ sơ sức khoẻ của bố mẹ (bệnh, dị ứng, nơi khám quen), danh bạ tin cậy và lịch hẹn do con nhập. Hồ sơ sức khoẻ được mã hoá khi lưu.',
     ],
   },
   {
@@ -30,6 +31,7 @@ const SECTIONS: { icon: IconName; title: string; lines: string[] }[] = [
     lines: [
       'Ảnh được mã hoá khi lưu trên máy chủ và tự xoá sau 30 ngày.',
       'Trên điện thoại, ảnh chỉ hiện khi đang xem, không lưu lại vào máy.',
+      'Máy của bố mẹ giữ một bản sao hồ sơ, danh bạ, thuốc và lịch hẹn để thẻ Thông tin và lời nhắc vẫn chạy khi mất mạng. Bản sao bị xoá khi máy rời gia đình.',
     ],
   },
   {
@@ -37,6 +39,7 @@ const SECTIONS: { icon: IconName; title: string; lines: string[] }[] = [
     title: 'Có gửi ra ngoài không',
     lines: [
       'Mặc định, câu hỏi và ảnh chỉ được xử lý trên máy chủ của Hỏi Con, không gửi cho dịch vụ AI nào bên ngoài.',
+      'Nếu con tự bật giọng do máy tạo, mẫu giọng của con được lưu mã hoá và gửi cho dịch vụ tạo giọng. Giọng đó chỉ đọc lời con tự viết, chỉ trên máy bố mẹ trong gia đình, và luôn có nhãn “do máy tạo”. Con xoá được bất cứ lúc nào.',
       'Khi con bấm “Báo cáo lên cộng đồng”, chỉ chữ trong tin lừa đảo và số điện thoại, đường link, số tài khoản trong tin được chia sẻ để cảnh báo gia đình khác. Ảnh không bao giờ được chia sẻ.',
       'Nếu con tự liên kết Telegram, cảnh báo cũng được gửi qua Telegram cho con.',
     ],

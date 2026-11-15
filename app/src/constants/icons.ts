@@ -39,6 +39,16 @@ export const Icons = {
   clock: { ios: 'clock.fill', android: 'schedule' },
   logout: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout' },
   info: { ios: 'info.circle.fill', android: 'info' },
+  heart: { ios: 'heart.fill', android: 'favorite' },
+  settings: { ios: 'gearshape.fill', android: 'settings' },
+  note: { ios: 'text.bubble.fill', android: 'question_answer' },
+  voice: { ios: 'waveform', android: 'record_voice_over' },
+  textSize: { ios: 'textformat.size', android: 'text_fields' },
+  arrowUp: { ios: 'arrow.up', android: 'arrow_upward' },
+  arrowDown: { ios: 'arrow.down', android: 'arrow_downward' },
+  calendar: { ios: 'calendar', android: 'calendar_month' },
+  contacts: { ios: 'person.crop.circle.badge.checkmark', android: 'contacts' },
+  medical: { ios: 'cross.case.fill', android: 'medical_information' },
 } as const satisfies Record<string, SymbolViewProps['name']>;
 
 export type IconName = keyof typeof Icons;
