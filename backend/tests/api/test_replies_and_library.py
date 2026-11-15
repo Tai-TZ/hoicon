@@ -4,7 +4,8 @@ import base64
 
 import httpx
 
-from src.services.tts import TtsService
+from src.services.voice.gemini import GeminiVoice
+from src.services.voice.service import VoiceService
 from tests.api.test_ask import POLICE_SCAM, deliveries
 from tests.conftest import JPEG, setup_family
 
@@ -136,13 +137,15 @@ def _fake_gemini(calls: list) -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
 
-async def test_tts_when_enabled_caches_and_falls_back(client, family, container):
+async def test_gemini_voice_caches_and_falls_back(client, family, container):
     calls: list = []
-    container.tts = TtsService("key", ["het-han-muc", "du-phong"], "Charon", 5, client=_fake_gemini(calls))
+    gemini = GeminiVoice("key", ["het-han-muc", "du-phong"], "Charon", _fake_gemini(calls))
+    container.voice = VoiceService(natural=gemini)
     first = await client.post("/api/v1/tts", json={"text": "Mẹ ơi"}, headers=family.parent)
     again = await client.post("/api/v1/tts", json={"text": "Mẹ ơi"}, headers=family.parent)
     assert first.status_code == 200 and again.json() == first.json()
+    assert first.json()["voice"] == "default" and first.json()["url"] == f"/api/v1/tts/{first.json()['id']}"
     assert calls == ["het-han-muc:generateContent", "du-phong:generateContent"]
-    audio = await client.get(f"/api/v1/tts/{first.json()['id']}.wav")
-    assert audio.status_code == 200 and audio.content[:4] == b"RIFF"
-    assert (await client.get("/api/v1/tts/khongco.wav")).status_code == 404
+    audio = await client.get(first.json()["url"])
+    assert audio.status_code == 200 and audio.content[:4] == b"RIFF" and audio.headers["content-type"] == "audio/wav"
+    assert (await client.get("/api/v1/tts/khongco")).status_code == 404

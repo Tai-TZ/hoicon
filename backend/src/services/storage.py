@@ -1,7 +1,10 @@
-"""Lưu ảnh trên đĩa, mã hoá AES-GCM. Lộ ổ đĩa hay bản sao lưu cũng không xem được ảnh đơn thuốc, tin nhắn."""
+"""Lưu ảnh và âm thanh trên đĩa, mã hoá AES-GCM. Lộ ổ đĩa hay bản sao lưu cũng không xem hay nghe được.
+
+Khoá theo gia đình (`families/<id>/...`) để xoá gia đình là xoá được cả thư mục."""
 
 import asyncio
 import re
+import shutil
 from pathlib import Path
 
 from src.core.security import Cipher
@@ -43,6 +46,15 @@ class FileStorage:
     async def delete(self, key: str) -> None:
         await asyncio.to_thread(self._delete, key)
 
+    def _delete_prefix(self, prefix: str) -> None:
+        folder = self._path(prefix).with_suffix("")
+        if folder.is_dir():
+            shutil.rmtree(folder)
+
+    async def delete_prefix(self, prefix: str) -> None:
+        """Xoá mọi file dưới một tiền tố, ví dụ "families/<id>" khi xoá gia đình."""
+        await asyncio.to_thread(self._delete_prefix, prefix)
+
 
 def detect_image_type(data: bytes) -> str | None:
     """Kiểm tra nội dung thật của file, không tin phần mở rộng hay header client gửi."""
@@ -54,4 +66,32 @@ def detect_image_type(data: bytes) -> str | None:
         return "image/webp"
     if data[4:8] == b"ftyp" and data[8:12] in (b"heic", b"heix", b"mif1", b"msf1"):
         return "image/heic"
+    return None
+
+
+_MP4_BRANDS = (b"M4A ", b"M4B ", b"mp41", b"mp42", b"isom", b"iso2", b"dash", b"MSNV")
+
+
+def detect_audio_type(data: bytes) -> str | None:
+    """Lời nhắn thoại và bản thu giọng: m4a/AAC (expo-audio), wav, mp3, 3gp, ogg, webm."""
+    if data[4:8] == b"ftyp":
+        brand = data[8:12]
+        if brand in _MP4_BRANDS:
+            return "audio/mp4"
+        if brand.startswith(b"3gp"):
+            return "audio/3gpp"
+        return None
+    if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+        return "audio/wav"
+    if data.startswith(b"ID3"):
+        return "audio/mpeg"
+    if len(data) > 1 and data[0] == 0xFF:
+        if data[1] & 0xF6 == 0xF0:
+            return "audio/aac"
+        if data[1] & 0xE0 == 0xE0:
+            return "audio/mpeg"
+    if data.startswith(b"OggS"):
+        return "audio/ogg"
+    if data.startswith(b"\x1a\x45\xdf\xa3"):
+        return "audio/webm"
     return None

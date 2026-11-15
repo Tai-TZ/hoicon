@@ -1,20 +1,31 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
 from src.db.models import Family, Member
 from src.schemas.common import ChildTitle, Id, Name, ParentTitle, Phone, Platform, Role
+from src.services.settings import FamilySettings, MemberSettings
+
+VoiceStatus = Literal["none", "pending", "processing", "ready", "failed"]
 
 
 class FamilyOut(BaseModel):
     id: str
     parent_title: ParentTitle
     child_title: ChildTitle
+    settings: FamilySettings
     created_at: datetime
 
     @classmethod
     def of(cls, family: Family) -> "FamilyOut":
-        return cls.model_validate(family, from_attributes=True)
+        return cls(
+            id=family.id,
+            parent_title=family.parent_title,
+            child_title=family.child_title,
+            settings=FamilySettings.load(family.settings),
+            created_at=family.created_at,
+        )
 
 
 class MemberOut(BaseModel):
@@ -24,10 +35,12 @@ class MemberOut(BaseModel):
     phone: str | None
     telegram_linked: bool
     has_device: bool
+    settings: MemberSettings
+    voice_status: VoiceStatus
     created_at: datetime
 
     @classmethod
-    def of(cls, member: Member, has_device: bool) -> "MemberOut":
+    def of(cls, member: Member, has_device: bool, voice_status: str = "none") -> "MemberOut":
         return cls(
             id=member.id,
             role=member.role,
@@ -35,6 +48,8 @@ class MemberOut(BaseModel):
             phone=member.phone,
             telegram_linked=member.telegram_chat_id is not None,
             has_device=has_device,
+            settings=MemberSettings.load(member.settings),
+            voice_status=voice_status,
             created_at=member.created_at,
         )
 

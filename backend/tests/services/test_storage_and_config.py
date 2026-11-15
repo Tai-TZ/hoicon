@@ -62,7 +62,7 @@ def test_llm_mode_needs_a_model():
 def test_defaults_do_not_call_outside_services():
     settings = Settings(_env_file=None)
     assert settings.analyzer == "rules"
-    assert settings.tts_models == []
+    assert settings.voice_provider == "" and settings.voice_clone_provider == ""
     assert settings.cors_origin_list == []
 
 
@@ -98,3 +98,22 @@ def test_hosted_postgres_urls_use_asyncpg():
     assert render.database_url_resolved == "postgresql+asyncpg://u:p@host:5432/db"
     supabase = Settings(_env_file=None, database_url="postgresql://u:p@host:6543/postgres?sslmode=require")
     assert supabase.database_url_resolved == "postgresql+asyncpg://u:p@host:6543/postgres?ssl=require"
+
+
+def test_voice_providers_need_their_settings():
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, voice_clone_provider="elevenlabs")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, voice_provider="vieneu")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, voice_provider="gemini", tts_model="x")
+    assert Settings(_env_file=None, voice_clone_provider="vieneu", vieneu_url="http://vieneu:8000").vieneu_url
+
+
+def test_one_vieneu_server_serves_both_voices():
+    from src.container import build_voice
+
+    voice = build_voice(
+        Settings(_env_file=None, voice_provider="vieneu", voice_clone_provider="vieneu", vieneu_url="http://v:8000")
+    )
+    assert voice.natural is voice.clone and voice.clone.name == "vieneu"

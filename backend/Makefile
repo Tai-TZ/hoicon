@@ -1,4 +1,4 @@
-.PHONY: install run worker migrate migration test test-postgres lint format check clean
+.PHONY: install run worker migrate migration stats test test-postgres lint format check clean
 
 VENV := .venv
 BIN := $(VENV)/bin
@@ -19,6 +19,10 @@ worker:
 
 migrate:
 	$(BIN)/alembic upgrade head
+
+# Số liệu đợt dùng thử (chỉ số tổng hợp, không có nội dung): make stats days=28
+stats:
+	$(BIN)/python -m src.stats --days $(or $(days),28)
 
 # Sau khi sửa src/db/models.py: make migration m="mo ta ngan"
 migration:

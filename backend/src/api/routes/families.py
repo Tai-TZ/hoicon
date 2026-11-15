@@ -1,6 +1,7 @@
 """Gia đình, thành viên, ghép máy. Người con quản lý; bố mẹ chỉ cần nhập mã 6 số một lần."""
 
 from fastapi import APIRouter, HTTPException, Request, Response
+from pydantic import ValidationError
 
 from src.api.deps import TOO_FAST, AuthDep, ChildDep, ContainerDep, SessionDep, limit_ip
 from src.core.errors import AppError
@@ -21,7 +22,9 @@ from src.schemas.family import (
 )
 from src.services import families
 from src.services.alerts import enqueue_device_joined
-from src.services.families import Auth, family_members, members_with_devices, titles_for
+from src.services.families import Auth, family_members, members_with_devices, titles_for, voice_statuses
+from src.services.settings import FamilySettings, FamilySettingsPatch, MemberSettings, MemberSettingsPatch
+from src.services.voice import profiles as voice_profiles
 
 router = APIRouter(tags=["gia đình"])
 
@@ -88,12 +91,52 @@ async def pair(body: PairRequest, request: Request, session: SessionDep, contain
 @router.get("/me", response_model=MeOut)
 async def me(auth: AuthDep, session: SessionDep) -> MeOut:
     members = await family_members(session, auth.family.id)
-    paired = await members_with_devices(session, [m.id for m in members])
+    ids = [m.id for m in members]
+    paired = await members_with_devices(session, ids)
+    voices = await voice_statuses(session, ids)
     return MeOut(
-        member=MemberOut.of(auth.member, True),
+        member=MemberOut.of(auth.member, True, voices.get(auth.member.id, "none")),
         family=FamilyOut.of(auth.family),
-        members=[MemberOut.of(m, m.id in paired) for m in members],
+        members=[MemberOut.of(m, m.id in paired, voices.get(m.id, "none")) for m in members],
     )
+
+
+@router.patch("/family/settings", response_model=FamilyOut)
+async def update_family_settings(
+    body: FamilySettingsPatch, auth: ChildDep, session: SessionDep, container: ContainerDep
+) -> FamilyOut:
+    """Người con chỉnh máy bố mẹ từ xa: giọng đọc, tốc độ đọc, cỡ chữ, có chuyển câu chưa trả lời được không."""
+    current = FamilySettings.load(auth.family.settings)
+    changes = body.model_dump(exclude_unset=True)
+    try:
+        updated = FamilySettings.model_validate({**current.model_dump(), **changes})
+    except ValidationError as e:
+        raise AppError(422, e.errors()[0]["msg"].removeprefix("Value error, ")) from None
+    if updated.natural_voice and not await container.voice.is_natural_voice(updated.natural_voice):
+        raise AppError(422, "Không có giọng này trong danh sách giọng của máy chủ.")
+    if updated.voice == "child":
+        member_id = updated.child_voice_member_id
+        voices = await voice_statuses(session, [member_id] if member_id else [])
+        if not member_id or voices.get(member_id) != "ready":
+            raise AppError(422, "Người con này chưa có giọng sẵn sàng. Thu giọng trong Cài đặt trước nhé.")
+    auth.family.settings = updated.model_dump()
+    await session.commit()
+    return FamilyOut.of(auth.family)
+
+
+@router.patch("/members/me/settings", response_model=MemberOut)
+async def update_my_settings(body: MemberSettingsPatch, auth: AuthDep, session: SessionDep) -> MemberOut:
+    """Cài đặt riêng: giờ yên tĩnh (thông báo không khẩn chờ tới hết giờ; Đỏ và câu trả lời vẫn tới ngay),
+    bản tin buổi tối. Chỉ đổi những trường gửi lên."""
+    current = MemberSettings.load(auth.member.settings)
+    try:
+        updated = MemberSettings.model_validate({**current.model_dump(), **body.model_dump(exclude_unset=True)})
+    except ValidationError as e:
+        raise AppError(422, e.errors()[0]["msg"].removeprefix("Value error, ")) from None
+    auth.member.settings = updated.model_dump()
+    await session.commit()
+    voices = await voice_statuses(session, [auth.member.id])
+    return MemberOut.of(auth.member, True, voices.get(auth.member.id, "none"))
 
 
 @router.patch("/family", response_model=FamilyOut)
@@ -111,7 +154,7 @@ async def update_family(body: UpdateFamilyRequest, auth: ChildDep, session: Sess
 @router.delete("/family", status_code=204)
 async def delete_family(auth: ChildDep, session: SessionDep, container: ContainerDep) -> Response:
     """Xoá hẳn gia đình và mọi dữ liệu (câu hỏi, ảnh, đơn thuốc, câu trả lời). Mọi máy bị đăng xuất."""
-    await families.delete_family(session, container.storage, auth.family)
+    await families.delete_family(session, container.storage, auth.family, container.voice.clone)
     await session.commit()
     return Response(status_code=204)
 
@@ -139,12 +182,14 @@ async def update_member(member_id: str, body: UpdateMemberRequest, auth: AuthDep
 
 
 @router.delete("/members/{member_id}", status_code=204)
-async def remove_member(member_id: str, auth: ChildDep, session: SessionDep) -> Response:
+async def remove_member(member_id: str, auth: ChildDep, session: SessionDep, container: ContainerDep) -> Response:
     member = await _member_in_family(session, auth, member_id)
     if member.role == "child":
         children = [m for m in await family_members(session, auth.family.id) if m.role == "child"]
         if len(children) <= 1:
             raise AppError(409, "Gia đình cần ít nhất một người con. Muốn xoá hết thì dùng Xoá gia đình.")
+    if profile := await voice_profiles.get_profile(session, member.id):
+        await voice_profiles.delete_profile(session, container.storage, container.voice.clone, profile)
     await session.delete(member)
     await session.commit()
     return Response(status_code=204)

@@ -3,24 +3,28 @@
 Luật cứng bằng code, không tuỳ model: cấp cứu luôn là Đỏ; Đỏ luôn báo người con; cần người xem lại cũng báo.
 """
 
-import base64
-import binascii
 import logging
 from dataclasses import dataclass
+from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.core.clock import utcnow
 from src.core.errors import AppError
-from src.core.security import new_id
-from src.db.models import Event
+from src.core.security import Cipher, new_id
+from src.db.models import Event, Member
 from src.services import events as event_queries
-from src.services import prescriptions
+from src.services import family_info, prescriptions
+from src.services import notes as family_notes
 from src.services.alerts import enqueue_event_alert
 from src.services.analysis.rules import AnalysisInput
 from src.services.analysis.service import AnalysisService
 from src.services.families import Auth, family_members, titles_for
+from src.services.family_info import FamilyContext
+from src.services.media import decode_base64_media
+from src.services.settings import FamilySettings
 from src.services.storage import FileStorage, detect_image_type
 
 logger = logging.getLogger(__name__)
@@ -35,18 +39,29 @@ class AskRequest:
 
 
 def decode_image(image_base64: str | None, max_bytes: int) -> tuple[bytes, str] | None:
-    if not image_base64:
-        return None
     try:
-        image = base64.b64decode(image_base64.split(",")[-1], validate=True)
-    except (ValueError, binascii.Error):
-        raise AppError(422, "Ảnh gửi lên bị lỗi, chụp lại giúp con nhé.") from None
-    if len(image) > max_bytes:
-        raise AppError(413, "Ảnh quá lớn, chụp lại giúp con nhé.")
-    image_type = detect_image_type(image)
-    if image_type is None:
-        raise AppError(422, "Ảnh gửi lên không đọc được, chụp lại giúp con nhé.")
-    return image, image_type
+        return decode_base64_media(image_base64, max_bytes, detect_image_type, "Ảnh")
+    except AppError as e:
+        # Bố mẹ đọc câu này: nói chuyện chụp lại, không nói chuyện "dữ liệu".
+        raise AppError(
+            e.status_code,
+            "Ảnh quá lớn, chụp lại giúp con nhé."
+            if e.status_code == 413
+            else "Ảnh gửi lên bị lỗi, chụp lại giúp con nhé.",
+        ) from None
+
+
+async def family_context(session: AsyncSession, asker: Member, members: list[Member], cipher: Cipher) -> FamilyContext:
+    now = utcnow()
+    return FamilyContext(
+        asker=asker,
+        members=members,
+        contacts=await family_info.contacts_of(session, asker.family_id),
+        profiles={m.id: family_info.load_profile(m, cipher) for m in members if m.role == "parent"},
+        appointments=await family_info.appointments_between(
+            session, asker.family_id, now - timedelta(days=1), now + timedelta(days=30)
+        ),
+    )
 
 
 async def _existing(session: AsyncSession, family_id: str, client_request_id: str | None) -> Event | None:
@@ -64,6 +79,7 @@ async def ask(
     analysis: AnalysisService,
     storage: FileStorage,
     max_image_bytes: int,
+    cipher: Cipher,
 ) -> tuple[Event, bool]:
     """Trả (sự kiện, có cảnh báo mới cần gửi không)."""
     family, member = auth.family, auth.member
@@ -80,6 +96,8 @@ async def ask(
     thread_id = request.thread_id or new_id()
     members = await family_members(session, family.id)
     titles = titles_for(family, members)
+    context = await family_context(session, member, members, cipher)
+    phones = {m.phone for m in members if m.phone} | {c.phone for c in context.contacts}
     outcome = await analysis.analyze(
         session,
         AnalysisInput(
@@ -87,8 +105,12 @@ async def ask(
             image=image,
             titles=titles,
             history=await event_queries.thread_history(session, family.id, thread_id),
-            family_phones=frozenset(m.phone for m in members if m.phone),
+            family_phones=frozenset(phones),
+            forward_unanswered=FamilySettings.load(family.settings).forward_unanswered,
+            family_lines=tuple(family_info.context_lines(context, titles)),
         ),
+        await family_notes.for_family(session, family.id),
+        context,
     )
     result = outcome.analysis
     risk = "red" if result.kind == "emergency" else result.risk
@@ -109,9 +131,14 @@ async def ask(
         needs_review=result.needs_review,
         analyzer=outcome.analyzer,
         question_text=text,
+        note_id=outcome.note.id if outcome.note else None,
+        call_name=outcome.call.name if outcome.call else None,
+        call_phone=outcome.call.phone if outcome.call else None,
     )
+    if outcome.note:
+        outcome.note.use_count += 1
     if image:
-        event.image_key = f"events/{family.id}/{event.id}"
+        event.image_key = f"families/{family.id}/events/{event.id}"
         event.image_type = image_type
         await storage.put(event.image_key, image)
     # Gán cả khi là None: đánh dấu quan hệ đã nạp, đọc lại sau commit không phải truy vấn thêm.

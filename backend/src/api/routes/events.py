@@ -13,6 +13,7 @@ from src.schemas.event import (
     EventOut,
     EventsPage,
     FeedbackRequest,
+    HelpfulRequest,
     IndicatorOut,
     ReportOut,
     ReportRequest,
@@ -51,6 +52,7 @@ async def ask(body: AskRequest, auth: AuthDep, session: SessionDep, container: C
         container.analysis,
         container.storage,
         container.settings.max_image_bytes,
+        container.cipher,
     )
     if alerting:
         container.dispatcher.wake()
@@ -96,6 +98,16 @@ async def mark_seen(event_id: str, auth: ChildDep, session: SessionDep) -> Event
         event.seen_at = utcnow()
         event.seen_by = auth.member.id
         await session.commit()
+    return EventOut.of(event, await _names(session, auth.family.id))
+
+
+@router.post("/events/{event_id}/helpful", response_model=EventOut)
+async def helpful(event_id: str, body: HelpfulRequest, auth: AuthDep, session: SessionDep) -> EventOut:
+    """Bố mẹ bấm "Câu trả lời có giúp không?". Số liệu dùng để đo giá trị khi dùng thử."""
+    event = await _event(session, auth, event_id)
+    event.helpful = body.helpful
+    event.helpful_at = utcnow()
+    await session.commit()
     return EventOut.of(event, await _names(session, auth.family.id))
 
 

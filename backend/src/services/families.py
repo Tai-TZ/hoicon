@@ -8,9 +8,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.clock import utcnow
 from src.core.security import hash_token, keyed_hash, new_device_token, new_pairing_code
-from src.db.models import Device, Event, Family, Member, PairingCode
+from src.db.models import Device, Family, Member, PairingCode, VoiceProfile
 from src.services.storage import FileStorage
 from src.services.titles import Titles
+from src.services.voice import profiles as voice_profiles
+from src.services.voice.base import CloneProvider
 
 # Chỉ ghi lại "lần cuối thấy máy" thưa thế này, để mỗi request không phải ghi vào cơ sở dữ liệu.
 LAST_SEEN_RESOLUTION = timedelta(minutes=5)
@@ -48,6 +50,15 @@ async def members_with_devices(session: AsyncSession, member_ids: list[str]) -> 
         select(Device.member_id).where(Device.member_id.in_(member_ids), Device.revoked_at.is_(None)).distinct()
     )
     return set(rows)
+
+
+async def voice_statuses(session: AsyncSession, member_ids: list[str]) -> dict[str, str]:
+    if not member_ids:
+        return {}
+    rows = await session.execute(
+        select(VoiceProfile.member_id, VoiceProfile.status).where(VoiceProfile.member_id.in_(member_ids))
+    )
+    return {member_id: status for member_id, status in rows.all()}
 
 
 async def add_device(session: AsyncSession, member: Member, platform: str) -> str:
@@ -157,11 +168,12 @@ async def revoke_device(session: AsyncSession, device_id: str) -> None:
     await session.execute(update(Device).where(Device.id == device_id).values(revoked_at=utcnow(), push_token=None))
 
 
-async def delete_family(session: AsyncSession, storage: FileStorage, family: Family) -> None:
-    """Xoá hẳn gia đình: ảnh trên đĩa trước, rồi mọi bảng theo khoá ngoại ON DELETE CASCADE."""
-    keys = await session.scalars(
-        select(Event.image_key).where(Event.family_id == family.id, Event.image_key.is_not(None))
-    )
-    for key in keys:
-        await storage.delete(key)
+async def delete_family(
+    session: AsyncSession, storage: FileStorage, family: Family, clone: CloneProvider | None = None
+) -> None:
+    """Xoá hẳn gia đình: giọng nhân bản ở nhà cung cấp, mọi file trên đĩa, rồi mọi bảng theo ON DELETE CASCADE."""
+    profiles = await session.scalars(select(VoiceProfile).where(VoiceProfile.family_id == family.id))
+    for profile in profiles:
+        await voice_profiles.delete_profile(session, storage, clone, profile)
+    await storage.delete_prefix(f"families/{family.id}")
     await session.execute(delete(Family).where(Family.id == family.id))

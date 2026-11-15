@@ -17,6 +17,11 @@ class AskRequest(BaseModel):
     client_request_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_\-]{1,64}$")
 
 
+class CallOut(BaseModel):
+    name: str
+    phone: str
+
+
 class EventOut(BaseModel):
     id: str
     kind: Literal["scam", "prescription", "document", "other", "emergency"]
@@ -32,7 +37,8 @@ class EventOut(BaseModel):
     seen_at: datetime | None
     seen_by: str | None
     asked_by: str | None
-    analyzer: str
+    analyzer: Literal["rules", "llm", "note", "family"]
+    note_id: str | None = Field(description="Câu trả lời lấy từ lời con dặn; lời dặn có giọng thật thì phát giọng đó")
     thread_id: str
     created_at: datetime
     question_text: str | None
@@ -40,6 +46,8 @@ class EventOut(BaseModel):
     prescription: PrescriptionOut | None
     feedback: Literal["correct", "wrong"] | None
     reported: bool
+    helpful: bool | None
+    call: CallOut | None = Field(description="Người nên gọi theo câu trả lời (từ danh bạ gia đình)")
 
     @classmethod
     def of(cls, event: Event, names: dict[str, str]) -> "EventOut":
@@ -59,6 +67,7 @@ class EventOut(BaseModel):
             seen_by=names.get(event.seen_by) if event.seen_by else None,
             asked_by=names.get(event.asked_by) if event.asked_by else None,
             analyzer=event.analyzer,
+            note_id=event.note_id,
             thread_id=event.thread_id,
             created_at=event.created_at,
             question_text=event.question_text,
@@ -66,12 +75,18 @@ class EventOut(BaseModel):
             prescription=PrescriptionOut.of(event.prescription) if event.prescription else None,
             feedback=event.feedback,
             reported=event.reported_at is not None,
+            helpful=event.helpful,
+            call=CallOut(name=event.call_name or "", phone=event.call_phone) if event.call_phone else None,
         )
 
 
 class EventsPage(BaseModel):
     events: list[EventOut]
     next_cursor: str | None
+
+
+class HelpfulRequest(BaseModel):
+    helpful: bool
 
 
 class FeedbackRequest(BaseModel):

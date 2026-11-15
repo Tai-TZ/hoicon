@@ -5,13 +5,17 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.core.phone import normalize_phone
+from src.db.models import FamilyNote
+from src.services import notes as family_notes
 from src.services import scams
 from src.services.analysis.guardrails import guard_model_output, sanitize
-from src.services.analysis.indicators import Indicator, extract
+from src.services.analysis.indicators import PHONE_PATTERN, Indicator, extract
 from src.services.analysis.llm_analyzer import LlmAnalyzer
 from src.services.analysis.result import Analysis
 from src.services.analysis.rules import AnalysisInput, analyze_with_rules
 from src.services.analysis.signals import detect
+from src.services.family_info import CallTarget, FamilyContext, answer_from_family
 
 logger = logging.getLogger(__name__)
 
@@ -20,27 +24,56 @@ logger = logging.getLogger(__name__)
 class Outcome:
     analysis: Analysis
     signals: list[str]
-    analyzer: str
+    analyzer: str  # rules | llm | note | family
     indicators: list[Indicator]
+    note: FamilyNote | None = None
+    call: CallTarget | None = None
 
 
 class AnalysisService:
     def __init__(self, llm: LlmAnalyzer | None = None) -> None:
         self.llm = llm
 
-    async def analyze(self, session: AsyncSession, inp: AnalysisInput) -> Outcome:
+    async def analyze(
+        self,
+        session: AsyncSession,
+        inp: AnalysisInput,
+        notes: list[FamilyNote] | None = None,
+        family: FamilyContext | None = None,
+    ) -> Outcome:
+        notes = notes or []
         found = detect(inp.text)
         indicators = extract(inp.text)
         known = await scams.lookup(session, indicators)
+        # Thông tin gia đình chỉ dùng cho câu không có dấu hiệu lừa đảo nào, kể cả dấu hiệu nhẹ:
+        # "bác sĩ Hùng bảo chuyển tiền" không được nhận câu "số của bác sĩ Hùng là…".
+        any_sign = found.signs or found.scenarios or found.emergency or any(k.reports > 0 for k in known)
+        if family and not any_sign and not inp.image:
+            if reply := answer_from_family(inp.text, family, inp.titles, inp.now):
+                return Outcome(reply.analysis, [], "family", indicators, call=reply.call)
+        # An toàn trước: lừa đảo rõ, số đã bị báo, dấu hiệu cấp cứu thì không trả bằng lời dặn. Một dấu hiệu nhẹ
+        # ("mật khẩu wifi") vẫn được trả bằng lời dặn: đó là chỉ dẫn của chính người con.
+        risky = found.strong_scam or found.emergency or any(k.reports > 0 for k in known)
+        # Có ảnh thì bố mẹ đang hỏi về ảnh đó; lời dặn chung chung có thể sai với ảnh, nên để trợ lý hoặc người con xem.
+        if not risky and not inp.image and (match := family_notes.best_match(inp.text, notes)):
+            return Outcome(family_notes.note_answer(match.note, inp.titles), [], "note", indicators, match.note)
+
         rules = analyze_with_rules(inp, found, known)
         analysis, analyzer = rules, "rules"
         if self.llm is not None:
             try:
-                model = await self.llm.analyze(inp, known)
+                model = await self.llm.analyze(inp, known, family_notes.related(inp.text, notes))
                 analysis, analyzer = guard_model_output(model, rules, found, known), "llm"
             except Exception:
                 # Model lỗi hay quá tải thì bố mẹ vẫn nhận được câu trả lời từ bộ luật, không phải màn hình lỗi.
                 logger.exception("LLM lỗi, dùng bộ luật thay thế")
-        # Số có sẵn trong câu hỏi (số của kẻ gọi đến) được nhắc lại; số do model tự nghĩ ra thì không.
-        allowed = set(inp.family_phones) | {i.value for i in indicators if i.kind == "phone"}
+        # Được nhắc lại: số của người nhà, số có sẵn trong câu hỏi, số người con ghi trong lời dặn (bác sĩ quen…).
+        # Số do model tự nghĩ ra thì bị thay bằng "số lạ".
+        note_phones = {
+            phone
+            for note in notes
+            for m in PHONE_PATTERN.finditer(note.answer)
+            if (phone := normalize_phone(m.group(0)))
+        }
+        allowed = set(inp.family_phones) | {i.value for i in indicators if i.kind == "phone"} | note_phones
         return Outcome(sanitize(analysis, allowed), found.labels, analyzer, indicators)

@@ -7,6 +7,7 @@ Server khởi động lại giữa chừng thì cảnh báo vẫn nằm trong b�
 import asyncio
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 
 from sqlalchemy import delete, select
@@ -17,6 +18,7 @@ from src.core.config import Settings
 from src.db.models import AlertDelivery, Device, Event, Family, Member, PairingCode, Reply
 from src.services.families import family_members, titles_for
 from src.services.push import ExpoPushClient, PushError, PushMessage
+from src.services.settings import MemberSettings
 from src.services.storage import FileStorage
 from src.services.telegram import TelegramService
 from src.services.titles import Titles
@@ -90,7 +92,7 @@ def enqueue_reply(reply: Reply, members: list[Member], titles: Titles) -> list[A
             channel="push",
             kind="reply",
             title=f"{titles.Child} vừa trả lời",
-            body=reply.text,
+            body=reply.text or f"{titles.Child} gửi lời nhắn bằng giọng nói. Mở Hỏi Con để nghe.",
             data={"type": "reply", "reply_id": reply.id, "event_id": reply.event_id},
             urgent=True,
         )
@@ -115,6 +117,8 @@ class AlertDispatcher:
         self.telegram = telegram
         self._wake = asyncio.Event()
         self._last_maintenance = 0.0
+        # Việc nền khác chạy cùng vòng (nhân bản giọng…).
+        self.extra_jobs: list[Callable[[], Awaitable[object]]] = []
 
     def wake(self) -> None:
         """Gọi sau khi ghi cảnh báo mới để gửi ngay, không chờ hết chu kỳ."""
@@ -125,6 +129,8 @@ class AlertDispatcher:
         while True:
             try:
                 await self.run_once()
+                for job in self.extra_jobs:
+                    await job()
                 if time.monotonic() - self._last_maintenance > MAINTENANCE_EVERY_SECONDS:
                     await self.maintenance()
                     self._last_maintenance = time.monotonic()
@@ -153,6 +159,10 @@ class AlertDispatcher:
                 )
             ).all()
             for delivery in due:
+                if not delivery.urgent and (until := await self._quiet_until(session, delivery.member_id, now)):
+                    # Giờ yên tĩnh của người nhận: việc không khẩn chờ tới sáng, không tính là một lần thử.
+                    delivery.next_attempt_at = until
+                    continue
                 if delivery.channel == "telegram":
                     await self._deliver_telegram(session, delivery, now)
                 else:
@@ -162,6 +172,10 @@ class AlertDispatcher:
                 await self._refresh_event(session, event_id, now)
             await session.commit()
             return len(due)
+
+    async def _quiet_until(self, session: AsyncSession, member_id: str, now: datetime) -> datetime | None:
+        member = await session.get(Member, member_id)
+        return MemberSettings.load(member.settings).quiet_until(now) if member else None
 
     async def _escalate(self, session: AsyncSession, now: datetime) -> None:
         """Cảnh báo Đỏ đã tới máy con mà sau vài phút chưa ai mở: nhắc lại một lần."""
@@ -272,7 +286,15 @@ class AlertDispatcher:
                 await self.storage.delete(event.image_key)
                 event.image_key = None
                 removed += 1
+            # Lời nhắn thoại của câu trả lời cũng chỉ giữ chừng ấy ngày. Lời dặn thì giữ tới khi người con xoá.
+            replies = await session.scalars(
+                select(Reply).where(Reply.audio_key.is_not(None), Reply.created_at < cutoff).limit(500)
+            )
+            for reply in replies:
+                await self.storage.delete(reply.audio_key)
+                reply.audio_key = None
+                removed += 1
             await session.execute(delete(PairingCode).where(PairingCode.expires_at < now - timedelta(days=1)))
             await session.commit()
             if removed:
-                logger.info("Đã xoá %s ảnh quá %s ngày", removed, self.settings.image_retention_days)
+                logger.info("Đã xoá %s ảnh, lời nhắn thoại quá %s ngày", removed, self.settings.image_retention_days)

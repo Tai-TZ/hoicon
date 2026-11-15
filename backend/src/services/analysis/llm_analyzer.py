@@ -85,7 +85,7 @@ def structured(llm: BaseChatModel, model: str) -> Runnable:
     return llm.with_structured_output(Analysis)
 
 
-def build_messages(inp: AnalysisInput, known: list[KnownIndicator]) -> list:
+def build_messages(inp: AnalysisInput, known: list[KnownIndicator], notes: list | None = None) -> list:
     t = inp.titles
     parts: list[dict] = [{"type": "text", "text": f"Bây giờ là {now_vietnam_text(inp.now)} (giờ Việt Nam)."}]
     if inp.history:
@@ -95,6 +95,11 @@ def build_messages(inp: AnalysisInput, known: list[KnownIndicator]) -> list:
     if reported:
         lines = [f"- {INDICATOR_NAMES[k.kind]} {k.value}: {k.reports} gia đình đã báo lừa đảo" for k in reported]
         parts.append({"type": "text", "text": "Dữ liệu cộng đồng Hỏi Con:\n" + "\n".join(lines)})
+    if inp.family_lines:
+        parts.append({"type": "text", "text": "THÔNG TIN GIA ĐÌNH (người nhà tự ghi):\n" + "\n".join(inp.family_lines)})
+    if notes:
+        lines = [f"- Hỏi: {n.question} -> {t.child} dặn: {n.answer}" for n in notes]
+        parts.append({"type": "text", "text": f"LỜI {t.child.upper()} DẶN (người nhà tự viết):\n" + "\n".join(lines)})
     if inp.text:
         parts.append({"type": "text", "text": f"{t.Parent} nói: {inp.text}"})
     if inp.image:
@@ -108,8 +113,8 @@ class LlmAnalyzer:
     def __init__(self, runnable: Runnable) -> None:
         self.runnable = runnable
 
-    async def analyze(self, inp: AnalysisInput, known: list[KnownIndicator]) -> Analysis:
-        result = await self.runnable.ainvoke(build_messages(inp, known))
+    async def analyze(self, inp: AnalysisInput, known: list[KnownIndicator], notes: list | None = None) -> Analysis:
+        result = await self.runnable.ainvoke(build_messages(inp, known, notes))
         return result if isinstance(result, Analysis) else Analysis.model_validate(result)
 
 

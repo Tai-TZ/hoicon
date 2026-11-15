@@ -60,10 +60,10 @@ def create_app(settings: Settings | None = None, container: Container | None = N
             allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
         )
     # Thêm sau cùng nên chạy ngoài cùng: mọi phản hồi (kể cả lỗi CORS, 413) đều có mã request và header bảo mật.
-    # Ảnh base64 dài hơn ảnh gốc khoảng 4/3, cộng thêm phần JSON còn lại.
+    # Ảnh, bản thu giọng gửi dạng base64 dài hơn file gốc khoảng 4/3, cộng thêm phần JSON còn lại.
     app.add_middleware(
         RequestContextMiddleware,
-        max_body_bytes=settings.max_image_bytes * 4 // 3 + 1_000_000,
+        max_body_bytes=max(settings.max_image_bytes, settings.max_voice_sample_bytes) * 4 // 3 + 1_000_000,
         is_dev=settings.is_dev,
     )
 

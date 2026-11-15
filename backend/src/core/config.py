@@ -49,8 +49,11 @@ class Settings(BaseSettings):
     # Lưu trữ
     database_url: str = "sqlite+aiosqlite:///data/hoicon.sqlite3"
     storage_dir: str = "data/files"
+    # Ảnh và lời nhắn thoại của câu trả lời được giữ bấy nhiêu ngày rồi tự xoá. Lời dặn giữ tới khi người con xoá.
     image_retention_days: int = 30
     max_image_bytes: int = 8 * 1024 * 1024
+    max_audio_bytes: int = 3 * 1024 * 1024
+    max_voice_sample_bytes: int = 10 * 1024 * 1024
 
     # Gửi cảnh báo: chạy vòng gửi trong cùng tiến trình web. Chạy nhiều bản web thì tắt và chạy `python -m src.worker`.
     run_worker: bool = True
@@ -77,11 +80,25 @@ class Settings(BaseSettings):
     llm_light_model: str = ""
     llm_heavy_text_chars: int = 300
 
-    # Giọng đọc tự nhiên bằng Gemini TTS (dùng GOOGLE_API_KEY). Mặc định tắt: app đọc bằng giọng có sẵn của máy.
+    # Giọng đọc. Mặc định tắt cả hai: app đọc bằng giọng có sẵn của máy.
+    # VOICE_PROVIDER: giọng tự nhiên chung. VOICE_CLONE_PROVIDER: nhân bản giọng người con (cần người con đồng ý).
+    # Khuyên dùng "vieneu": VieNeu-TTS tự host, mã nguồn mở, miễn phí, dữ liệu không ra khỏi máy chủ của mình.
+    voice_provider: Literal["", "vieneu", "elevenlabs", "gemini"] = ""
+    voice_clone_provider: Literal["", "vieneu", "elevenlabs"] = ""
+    voice_timeout_seconds: float = 30.0
+    # Gemini TTS (dùng GOOGLE_API_KEY)
     tts_model: str = ""
     tts_voice: str = "Charon"
     tts_fallback_models: str = ""
-    tts_timeout_seconds: float = 20.0
+    # ElevenLabs
+    elevenlabs_api_key: str = ""
+    elevenlabs_model: str = "eleven_flash_v2_5"
+    elevenlabs_default_voice_id: str = ""
+    # VieNeu-TTS tự host (máy chủ apps/openai_speech.py của VieNeu), ví dụ http://vieneu:8000
+    vieneu_url: str = ""
+    vieneu_api_key: str = ""
+    # Tên một giọng có sẵn của VieNeu cho giọng tự nhiên chung; trống thì dùng giọng mặc định của máy chủ.
+    vieneu_default_voice: str = ""
 
     # Thông báo đẩy qua Expo. EXPO_ACCESS_TOKEN chỉ cần khi bật "enhanced security" cho push trên Expo.
     push_enabled: bool = True
@@ -99,6 +116,13 @@ class Settings(BaseSettings):
             )
         if self.analyzer == "llm" and not self.llm_model:
             raise ValueError("ANALYZER=llm cần điền LLM_MODEL.")
+        providers = {self.voice_provider, self.voice_clone_provider} - {""}
+        if "gemini" in providers and not (self.tts_model and self.google_api_key):
+            raise ValueError("VOICE_PROVIDER=gemini cần TTS_MODEL và GOOGLE_API_KEY.")
+        if "elevenlabs" in providers and not self.elevenlabs_api_key:
+            raise ValueError("Dùng ElevenLabs cần ELEVENLABS_API_KEY.")
+        if "vieneu" in providers and not self.vieneu_url:
+            raise ValueError("Dùng VieNeu cần VIENEU_URL (địa chỉ máy chủ VieNeu tự host).")
         return self
 
     @property
@@ -163,8 +187,8 @@ class Settings(BaseSettings):
         return models
 
     @property
-    def tts_models(self) -> list[str]:
-        return list(dict.fromkeys([self.tts_model, *_csv(self.tts_fallback_models)])) if self.tts_model else []
+    def tts_fallback_model_list(self) -> list[str]:
+        return _csv(self.tts_fallback_models)
 
 
 @lru_cache

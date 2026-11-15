@@ -36,6 +36,10 @@ class AnalysisInput:
     history: list[tuple[str | None, str]] = field(default_factory=list)
     family_phones: frozenset[str] = frozenset()
     now: datetime = field(default_factory=utcnow)
+    # Cài đặt gia đình: câu không trả lời được thì chuyển cho người con (mặc định) hay chỉ khuyên gọi điện.
+    forward_unanswered: bool = True
+    # Thông tin gia đình (danh bạ, hồ sơ, lịch hẹn) dạng dòng chữ, chỉ đưa cho LLM khi gia đình bật LLM.
+    family_lines: tuple[str, ...] = ()
 
 
 def _snippet(text: str | None, limit: int = 120) -> str:
@@ -124,6 +128,18 @@ def _suspicious(inp: AnalysisInput, found: SignalReport) -> Analysis:
 
 def _image_for_child(inp: AnalysisInput) -> Analysis:
     t = inp.titles
+    if not inp.forward_unanswered:
+        return Analysis(
+            kind="other",
+            risk="yellow",
+            confidence=0.3,
+            title="Hỏi Con chưa đọc được ảnh này",
+            answer=(
+                f"{t.Parent} gọi cho {t.real_child} để hỏi nhé. "
+                f"Trong lúc chờ, {t.parent} đừng chuyển tiền hay bấm vào đường link nào."
+            ),
+            actions=[f"Gọi {t.child}", "Chưa chuyển tiền"],
+        )
     return Analysis(
         kind="other",
         risk="yellow",
@@ -153,6 +169,15 @@ def _time(inp: AnalysisInput) -> Analysis:
 
 def _for_child(inp: AnalysisInput) -> Analysis:
     t = inp.titles
+    if not inp.forward_unanswered:
+        return Analysis(
+            kind="other",
+            risk="yellow",
+            confidence=0.2,
+            title="Hỏi Con chưa trả lời được",
+            answer=f"Câu này Hỏi Con chưa trả lời được. {t.Parent} gọi điện cho {t.real_child} để hỏi nhé.",
+            actions=[f"Gọi {t.child}"],
+        )
     return Analysis(
         kind="other",
         risk="yellow",

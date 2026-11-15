@@ -130,7 +130,9 @@ class FakeLlm:
         self.result = result
         self.calls = 0
 
-    async def analyze(self, inp, known):
+    async def analyze(self, inp, known, notes=None):
+        self.notes = notes
+        self.inp = inp
         self.calls += 1
         if isinstance(self.result, Exception):
             raise self.result
