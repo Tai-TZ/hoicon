@@ -5,7 +5,7 @@
 <h1 align="center">Hỏi Con</h1>
 
 <p align="center"><b>Bố mẹ hỏi, con luôn ở đó.</b><br>
-App di động giúp bố mẹ lớn tuổi nhận ra tin nhắn lừa đảo, đọc giấy tờ, đơn thuốc, và luôn kéo người con vào cuộc khi có nguy hiểm.</p>
+App di động giải đáp thắc mắc của bố mẹ lớn tuổi khi con cái không ở bên: bằng lời con đã dặn, bằng trợ lý, hoặc chuyển cho con trả lời. Đồng thời giữ bố mẹ an toàn trước lừa đảo và báo con ngay khi có nguy hiểm.</p>
 
 <p align="center">
   Khởi đầu tại <a href="https://luma.com/l0ro71hq">Codex Community Hackathon – Hanoi</a> (14/11/2026, team <b>VCV</b>), nay phát triển tiếp cho cộng đồng.
@@ -36,6 +36,14 @@ Lời cảnh báo bố mẹ tin nhất không phải của ngân hàng, mà là 
 
 <sub>Ảnh chụp từ bản thi.</sub>
 
+- **Hỏi thăm mỗi sáng**: máy bố mẹ hỏi "Hôm nay mẹ thấy thế nào?" với ba nút to Khoẻ / Hơi mệt / Không khoẻ. Bấm "Không khoẻ" là con được báo ngay; tới trưa chưa trả lời thì con được nhắc gọi hỏi thăm.
+- **Bản tin buổi tối cho con**: một thông báo ngắn mỗi tối, ví dụ "Hôm nay mẹ hỏi 3 câu: Hỏi Con đã trả lời 2, 1 câu còn chờ bạn. Sáng nay mẹ khoẻ. Mai 08:30 khám tim." Người con bận nắm hết trong 30 giây.
+- **Thông tin gia đình con ghi một lần, Hỏi Con trả lời mãi**: hồ sơ của bố mẹ (bệnh nền, dị ứng thuốc, nhóm máu, nơi khám, địa chỉ; mã hoá vì là dữ liệu sức khoẻ), danh bạ tin cậy (bác sĩ, hàng xóm, người thân) và lịch hẹn. Bố mẹ hỏi "số bác sĩ Hùng", "mẹ dị ứng thuốc gì", "mai có lịch khám không" là có câu trả lời ngay, có nút gọi, không cần AI. Máy bố mẹ có "Thẻ thông tin" để đưa người giúp xem, và tự nhắc lịch hẹn.
+- **Lời con dặn**: con soạn sẵn câu trả lời cho những điều bố mẹ hay hỏi (thuốc uống lúc nào, số bác sĩ quen, cách gọi video), có thể thu bằng giọng thật. Bố mẹ hỏi là Hỏi Con trả lời ngay bằng lời và giọng của con.
+- **Câu nào con đã trả lời thì lần sau Hỏi Con tự trả lời**: khi trả lời một câu được chuyển tới, con bấm "Lưu lại" là câu đó thành lời dặn.
+- **Lời nhắn thoại**: con trả lời bằng giọng thật; máy bố mẹ phát to.
+- **Chọn giọng**: giọng của máy, một trong các giọng tiếng Việt có sẵn của máy chủ giọng (VieNeu có giọng ba miền), hoặc giọng của con. Con tự thu khoảng 30 giây, đồng ý, nghe thử, rồi mới bật; lời của người con nào được đọc bằng giọng người đó; luôn ghi rõ "giọng do máy tạo"; không bao giờ đọc cảnh báo hay chuyện tiền bạc.
+- **Con chỉnh máy bố mẹ từ xa**: giọng đọc, tốc độ đọc, cỡ chữ, có chuyển câu chưa trả lời được cho con không. Mỗi người con đặt được giờ yên tĩnh; cấp cứu vẫn báo ngay.
 - **Ghép máy bằng mã 6 số**: người con tạo gia đình trên máy mình, rồi nhập mã vào máy bố mẹ. Bố mẹ không phải đăng ký hay nhớ mật khẩu.
 - **Xưng hô theo từng nhà**: bố, mẹ, ông, bà; con hoặc cháu. Mọi câu chữ và giọng đọc theo đúng cách gọi đó.
 - **Biết chắc con đã nhận**: máy bố mẹ chỉ nói "đã báo con" khi thông báo thật sự tới máy con, hiện "Con đã xem lúc …" khi con mở; báo không được thì khuyên gọi điện. Con chưa mở sau 10 phút thì nhắc lại.
@@ -52,7 +60,7 @@ Lời cảnh báo bố mẹ tin nhất không phải của ngân hàng, mà là 
 
 ## Không cần dịch vụ AI trả phí
 
-Mặc định (`ANALYZER=rules`) Hỏi Con phân tích hoàn toàn trong server bằng bộ luật viết sẵn, không gửi ảnh hay tin nhắn của gia đình cho dịch vụ AI nào:
+Mỗi câu hỏi đi theo thứ tự: **lớp an toàn** (lừa đảo rõ, số đã bị báo, cấp cứu) → **thông tin gia đình** (danh bạ, hồ sơ, lịch hẹn) → **lời con dặn** → **trợ lý** → **chuyển cho con**. Mặc định (`ANALYZER=rules`) mọi bước chạy trong server, không gửi ảnh hay tin nhắn của gia đình cho dịch vụ AI nào:
 
 - **Sáu dấu hiệu lừa đảo và 12 kịch bản** đang phổ biến ở Việt Nam (giả công an, người thân cấp cứu, điện lực, ngân hàng xin OTP, VNeID qua link, bảo hiểm xã hội, trúng thưởng…), lấy từ cảnh báo của Bộ Công an và Hiệp hội An ninh mạng Quốc gia. Nhận được cả khi gõ không dấu.
 - **Kho cộng đồng**: số điện thoại, đường link, số tài khoản đã bị gia đình khác báo thì tin chứa chúng tự động là Đỏ.
@@ -65,6 +73,7 @@ Muốn dùng AI thì đặt `ANALYZER=llm`: chạy model mở ngay trên máy m�
 ```mermaid
 flowchart LR
     P["Máy bố mẹ"] -- "ảnh / giọng nói / chữ" --> A["API FastAPI"]
+    A --> L["Lời con dặn"]
     A --> N["Phân tích<br/>bộ luật (mặc định)<br/>hoặc LLM + luật an toàn"]
     N <--> K["Kho lừa đảo cộng đồng"]
     A --> D[("Postgres<br/>ảnh mã hoá")]
@@ -80,13 +89,17 @@ flowchart LR
 - **Thông báo đẩy qua Expo**: cảnh báo Đỏ dùng mức `time-sensitive`, hiện cả khi máy bật chế độ Tập trung.
 - **Chống trùng**: bấm "Thử lại" sau khi mạng chập chờn không tạo cảnh báo thứ hai.
 - **Telegram tuỳ chọn**: mỗi người con tự nối tài khoản bằng mã một lần, nhận cảnh báo kèm nút trả lời nhanh.
+- **Giọng đọc** (đều tuỳ chọn, mặc định tắt): giọng tự nhiên chung và giọng nhân bản của con, khuyên dùng [VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS) tự host (mã nguồn mở, miễn phí, giọng không rời máy chủ của mình); ElevenLabs và Gemini cũng nối được. Máy bố mẹ ưu tiên: giọng thật con đã thu, rồi giọng con do máy tạo, rồi giọng tự nhiên, rồi giọng của máy.
 
 ### Bảo mật và quyền riêng tư
 
 - Mỗi máy có mã đăng nhập ngẫu nhiên 256 bit; server chỉ lưu bản băm. Mã ghép 6 số dùng một lần, hết hạn sau 15 phút, lưu dạng HMAC.
 - Gia đình và vai lấy từ mã đăng nhập, không bao giờ từ dữ liệu client gửi. Chỉ người con trả lời được, nên không ai giả được "lời con" để máy bố mẹ đọc to. Dữ liệu nhà khác trả 404.
 - Ảnh lưu trên đĩa được mã hoá AES-256-GCM và tự xoá sau 30 ngày. Kho cộng đồng chỉ nhận chữ (không ảnh) và chỉ giữ mã băm của gia đình.
-- Người con xoá được toàn bộ gia đình và dữ liệu ngay trong app. Có máy mới vào gia đình thì người con được báo.
+- Người con xoá được toàn bộ gia đình và dữ liệu ngay trong app, kể cả giọng nhân bản ở nhà cung cấp. Có máy mới vào gia đình thì người con được báo.
+- Hồ sơ của bố mẹ (dữ liệu sức khoẻ) được mã hoá AES-GCM trước khi ghi vào cơ sở dữ liệu. Thông tin gia đình chỉ được dùng để trả lời câu không có dấu hiệu lừa đảo nào, để Hỏi Con không vô tình xác nhận cho kẻ gian mạo danh người quen ("bác sĩ Hùng bảo chuyển tiền").
+- Máy chủ giọng dùng chung danh sách giọng cho mọi gia đình, nên giọng nhân bản bị lọc khỏi danh sách giọng có sẵn và không thể chọn làm giọng chung: không gia đình nào dùng được giọng con nhà khác.
+- Giọng nhân bản: chỉ chính người con tự thu và đồng ý (server lưu câu đồng ý và thời điểm). Server chỉ cho giọng con đọc nội dung lấy từ cơ sở dữ liệu (lời con viết), không đọc câu tuỳ ý client gửi, không đọc cảnh báo Đỏ, lừa đảo, cấp cứu, và **không đọc câu nào nói chuyện tiền, mã OTP, đường link, cài app** kể cả lời chính con viết: tài khoản con có bị chiếm thì kẻ gian cũng không mượn được giọng con để xin tiền. Máy bố mẹ luôn ghi "giọng do máy tạo". Nhà cung cấp tự giữ giọng (ElevenLabs) thì xoá bản thu gốc ngay; VieNeu thì giữ bản thu đã mã hoá để đăng ký lại khi máy chủ khởi động lại.
 - Giới hạn lượt theo máy, theo gia đình và theo IP (chỉ đếm lần nhập mã sai, để cả câu lạc bộ dùng chung wifi vẫn ghép máy được).
 - Mọi phản hồi có mã request và header bảo mật; lỗi chỉ trả chi tiết khi `APP_ENV=development`; production không công khai tài liệu API.
 
@@ -94,7 +107,7 @@ flowchart LR
 
 | Bộ thử | Kết quả |
 |---|---|
-| Test tự động backend | 119 test, chạy trên cả SQLite và Postgres thật; không gọi dịch vụ ngoài nào |
+| Test tự động backend | 184 test, chạy trên cả SQLite và Postgres thật; không gọi dịch vụ ngoài nào |
 | 44 câu hỏi mẫu của bản thi, qua bộ luật (không AI) | 36/44 đúng mức; **0 câu bị hạ thấp rủi ro**; 8 câu báo thừa (chủ yếu câu hỏi đời thường được chuyển cho con trả lời) |
 | Bản thi với Claude Sonnet và Haiku | 44/44 câu và 14/14 ảnh mẫu đúng mức |
 | Docker Compose (Postgres + API) | Migration, tạo gia đình, ghép máy, hỏi, cảnh báo chạy đầu cuối |
@@ -188,7 +201,7 @@ Chạy ở thư mục gốc. Xem đầy đủ bằng `make help`.
 | `make ios-device` | Build bản Release lên iPhone đang cắm vào Mac |
 | `make health` | Kiểm tra backend local |
 
-Riêng backend (`make -C backend …`): `migrate`, `migration m="mô tả"` (tạo migration sau khi sửa model), `worker` (tiến trình gửi cảnh báo riêng).
+Riêng backend (`make -C backend …`): `migrate`, `migration m="mô tả"` (tạo migration sau khi sửa model), `worker` (tiến trình gửi cảnh báo riêng), `stats days=28` (số liệu đợt dùng thử: số câu hỏi, tỉ lệ Hỏi Con tự trả lời, thời gian con trả lời, tỉ lệ bố mẹ thấy có ích; chỉ số tổng hợp, không có nội dung).
 
 ## Biến môi trường
 
@@ -206,7 +219,11 @@ Mặc định chạy được ngay. Xem chú thích đầy đủ trong `backend/
 | `LLM_MODEL`, `LLM_FALLBACK_MODELS`, `LLM_LIGHT_MODEL` | trống | Model chính, dự phòng, việc nhẹ. Tên `claude…` dùng Anthropic, `gemini…` dùng Google, còn lại OpenAI hoặc `LLM_BASE_URL` |
 | `LLM_BASE_URL` | trống | API tương thích OpenAI, ví dụ Ollama `http://localhost:11434/v1` |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY` | trống | Chỉ cần khi dùng nhà cung cấp tương ứng |
-| `TTS_MODEL`, `TTS_VOICE`, `TTS_FALLBACK_MODELS` | trống | Giọng đọc Gemini TTS. Trống thì app đọc bằng giọng của máy |
+| `VOICE_PROVIDER` | trống | Giọng tự nhiên chung: `vieneu`, `elevenlabs` hoặc `gemini`. Trống thì app đọc bằng giọng của máy |
+| `VOICE_CLONE_PROVIDER` | trống | Nhân bản giọng người con: `vieneu` hoặc `elevenlabs` |
+| `VIENEU_URL`, `VIENEU_API_KEY`, `VIENEU_DEFAULT_VOICE` | trống | Cho `vieneu`: địa chỉ máy chủ VieNeu, khoá (đặt giống `VIENEU_API_KEY` bên VieNeu), tên giọng có sẵn cho giọng chung |
+| `ELEVENLABS_API_KEY`, `ELEVENLABS_MODEL`, `ELEVENLABS_DEFAULT_VOICE_ID` | trống, `eleven_flash_v2_5`, trống | Cho `elevenlabs`. Model phải có tiếng Việt |
+| `TTS_MODEL`, `TTS_VOICE`, `TTS_FALLBACK_MODELS` | trống | Cho `gemini` |
 | `PUSH_ENABLED`, `EXPO_ACCESS_TOKEN` | `true`, trống | Thông báo đẩy qua Expo |
 | `RUN_WORKER`, `ESCALATE_AFTER_MINUTES` | `true`, `10` | Chạy vòng gửi cảnh báo trong tiến trình web; nhắc lại cảnh báo Đỏ chưa ai mở |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | trống | Bot Telegram (tuỳ chọn); cần cả hai |
@@ -226,13 +243,17 @@ Mọi đường dẫn bắt đầu bằng `/api/v1` (trừ `/health`). Trừ t�
 
 | Nhóm | Endpoint |
 |---|---|
-| Gia đình | `POST /families` (người con tạo), `POST /pair` (máy mới nhập mã), `GET /me`, `PATCH`/`DELETE /family`, `POST /members`, `PATCH`/`DELETE /members/{id}`, `POST /pairing-codes`, `PUT /devices/me/push-token`, `DELETE /devices/me` |
+| Gia đình | `POST /families` (người con tạo), `POST /pair` (máy mới nhập mã), `GET /me`, `PATCH`/`DELETE /family`, `PATCH /family/settings`, `POST /members`, `PATCH`/`DELETE /members/{id}`, `PATCH /members/me/settings`, `POST /pairing-codes`, `PUT /devices/me/push-token`, `DELETE /devices/me` |
+| Thông tin gia đình | `GET`/`PUT /members/{id}/profile` (mã hoá), `GET`/`POST /contacts`, `PUT`/`DELETE /contacts/{id}`, `GET`/`POST /appointments`, `PUT`/`DELETE /appointments/{id}` |
+| Lời con dặn | `GET`/`POST /notes`, `PUT`/`DELETE /notes/{id}`, `GET /notes/{id}/audio` |
 | Hỏi | `POST /ask` (chữ và/hoặc ảnh base64, kèm `client_request_id` chống trùng) |
 | Câu đã hỏi | `GET /events` (phân trang), `GET /events/{id}`, `GET /events/{id}/image`, `POST /events/{id}/seen`, `/feedback`, `/report` |
-| Con trả lời | `POST /replies`, `GET /replies?after=` |
+| Con trả lời | `POST /replies` (chữ và/hoặc lời nhắn thoại, `save_as_note`), `GET /replies?after=`, `GET /replies/{id}/audio` |
+| Chăm từ xa | `POST`/`GET /checkins` (hỏi thăm mỗi sáng), `GET /digest` (bản tin), `POST /events/{id}/helpful` (câu trả lời có giúp không) |
 | Tủ thuốc | `GET`/`POST /prescriptions`, `PUT`/`DELETE /prescriptions/{id}`, `POST /prescriptions/{id}/confirm`, `GET /medications` |
 | Kho lừa đảo | `GET /scams/patterns`, `GET /scams/check?value=` |
-| Khác | `POST /tts`, `GET /tts/{id}.wav`, `POST /telegram/link`, `GET /health`, `GET /health/ready` |
+| Giọng | `GET /voices` (giọng có sẵn và giọng của từng người con), `POST /tts` (câu tuỳ ý: giọng chung; `source` + `voice: child`: giọng con theo luật; `natural_voice`: nghe thử), `GET /tts/{id}`, `GET`/`POST`/`DELETE /voice/profile`, `GET /voice/script`, `POST /voice/preview` |
+| Khác | `POST /telegram/link`, `GET /health`, `GET /health/ready` |
 
 ## Cấu trúc thư mục
 
@@ -241,7 +262,8 @@ Mọi đường dẫn bắt đầu bằng `/api/v1` (trừ `/health`). Trừ t�
 ├── app/                        App Expo / React Native (xem app/AGENTS.md)
 │   └── src/
 │       ├── app/                Màn hình (mỗi file một route): chào, tạo gia đình, nhập mã,
-│       │                       parent/ (hỏi, thuốc hôm nay), child/ (Cảnh báo, Kho lừa đảo, Tủ thuốc, Gia đình)
+│       │                       parent/ (hỏi, lời con dặn, thuốc hôm nay),
+│       │                       child/ (Cảnh báo, Lời dặn, Tủ thuốc, Lừa đảo, Gia đình; Cài đặt, thu giọng)
 │       ├── components/         Giao diện dùng chung, parent/, child/, onboarding/
 │       ├── hooks/              Xưng hô, hỏi định kỳ, thông báo, câu con trả lời
 │       ├── constants/          Màu, khoảng cách, font (theme.ts), biểu tượng, nhãn
@@ -252,7 +274,8 @@ Mọi đường dẫn bắt đầu bằng `/api/v1` (trừ `/health`). Trừ t�
 │   │   ├── core/               Cấu hình, bảo mật, log, middleware, giới hạn lượt
 │   │   ├── db/                 Model SQLAlchemy, phiên
 │   │   ├── knowledge/          Kiến thức lừa đảo, prompt
-│   │   ├── services/           Nghiệp vụ; analysis/ là bộ phân tích (luật, LLM, luật an toàn)
+│   │   ├── services/           Nghiệp vụ; analysis/ (luật, LLM, luật an toàn), voice/ (VieNeu, ElevenLabs,
+│   │   │                       Gemini, giọng nhân bản), notes.py (lời con dặn), settings.py (cài đặt)
 │   │   ├── schemas/            Dữ liệu vào/ra API
 │   │   ├── api/                Endpoint, xác thực, phân quyền
 │   │   ├── container.py        Tạo dịch vụ dùng chung
@@ -282,6 +305,16 @@ Với Apple ID miễn phí (không cần tài khoản Apple Developer trả phí
 
 Giới hạn của Apple ID miễn phí: app hết hạn sau 7 ngày, tối đa 3 app tự cài trên mỗi máy, và **không có thông báo đẩy**. Khi đó máy con chỉ thấy cảnh báo lúc mở app, và máy bố mẹ sẽ khuyên gọi điện. Thông báo đẩy cần Apple Developer Program và cấu hình EAS (`extra.eas.projectId`). Nhắc uống thuốc là thông báo trên máy nên vẫn chạy.
 
+## Giọng của con với VieNeu (tự host)
+
+[VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS) v3 Turbo đọc tiếng Việt, nhân bản giọng từ 3–8 giây mẫu, chạy được trên CPU (nhanh hơn nhiều với GPU), mã và trọng số theo giấy phép Apache-2.0.
+
+1. Chạy máy chủ của VieNeu theo hướng dẫn của họ, ví dụ `docker compose -f docker/docker-compose.yml --profile api-cpu up` (hoặc `api-gpu`). Đặt `VIENEU_API_KEY` (không có khoá thì ai cũng gọi được), giữ `VIENEU_WATERMARK=1` (mặc định). Máy chủ VieNeu mặc định dùng cổng 8000, trùng với backend Hỏi Con khi chạy trên cùng máy, nên đổi sang cổng khác (ví dụ 8001).
+2. Trong `backend/.env`: `VOICE_PROVIDER=vieneu`, `VOICE_CLONE_PROVIDER=vieneu`, `VIENEU_URL=http://localhost:8001`, `VIENEU_API_KEY=` (giống bên VieNeu).
+3. Người con vào **Gia đình → Cài đặt → Giọng của tôi**, đọc câu đồng ý và đoạn văn, gửi. Rồi chọn **Giọng của con** cho máy bố mẹ.
+
+Lưu ý: VieNeu giữ giọng đã đăng ký trong bộ nhớ, khởi động lại là mất, và không có API xoá; Hỏi Con tự đăng ký lại từ bản thu đã mã hoá, và khi xoá giọng thì xoá bản thu phía mình. Trong một bài đo độc lập, độ giống giọng của VieNeu thấp hơn vài model khác (vốn không cho dùng thương mại), nên nghe thử với gia đình trước. Khi tải model, ghi lại phiên bản và giấy phép đi kèm.
+
 ## Deploy backend
 
 - **Render**: New → Blueprint → chọn repo này. `render.yaml` tạo API (Docker) và Postgres, tự sinh `SECRET_KEY`. Gói free chỉ để thử: API ngủ khi không có request, Postgres free hết hạn sau 30 ngày, ổ đĩa (ảnh) bị xoá mỗi lần deploy. Chạy với người dùng thật thì đổi sang gói trả phí và thêm ổ đĩa bền (chú thích trong file).
@@ -291,7 +324,9 @@ Giới hạn của Apple ID miễn phí: app hết hạn sau 7 ngày, tối đa 
 ## Giới hạn hiện tại
 
 - Bộ luật không đọc được chữ trong ảnh: ảnh được chuyển cho người con xem. Muốn tự đọc ảnh thì bật `ANALYZER=llm` với một model đọc được ảnh.
-- Bộ luật trả lời được câu hỏi giờ giấc, còn câu hỏi đời thường khác thì chuyển cho người con.
+- Không bật LLM thì Hỏi Con chỉ tự trả lời câu hỏi giờ giấc và những gì đã có trong lời con dặn; câu khác được chuyển cho người con. Lời dặn càng nhiều thì càng ít phải làm phiền con.
+- Nhân bản giọng cần một nhà cung cấp: VieNeu tự host (khuyên dùng) hoặc ElevenLabs (trả phí, gửi bản thu sang Mỹ). Repo không kèm sẵn máy chủ VieNeu; xem mục [Giọng của con với VieNeu](#giọng-của-con-với-vieneu-tự-host).
+- Pháp lý cần làm trước khi mở công khai: giọng nói là dữ liệu sinh trắc học (nhạy cảm) theo Luật Bảo vệ dữ liệu cá nhân 2025; Luật Trí tuệ nhân tạo và Nghị định 142/2026 yêu cầu âm thanh giả giọng người thật có nhãn (app đã có) và watermark máy đọc được (VieNeu có sẵn), và có thể phải đăng ký hệ thống với Bộ Khoa học và Công nghệ. Cần luật sư xác nhận.
 - Thông báo đẩy trên iOS cần tài khoản Apple Developer trả phí; mới thử kỹ trên iPhone, Android chưa thử trên máy thật.
 - Giới hạn lượt giữ trong bộ nhớ của từng tiến trình: chạy nhiều bản API thì mỗi bản đếm riêng.
 - Kho lừa đảo cộng đồng chưa có bước kiểm duyệt; con số là số gia đình đã báo, chưa phải kết luận chính thức.
@@ -310,4 +345,6 @@ Giới hạn của Apple ID miễn phí: app hết hạn sau 7 ngày, tối đa 
 | Telegram báo `409 Conflict` | Có hai tiến trình cùng nhận tin của một bot; chỉ để một nơi chạy (web với `RUN_WORKER=true` hoặc worker) |
 | Lỗi migration sau khi kéo code mới | `make -C backend migrate` |
 | `pod install` báo lỗi encoding | Chạy `export LANG=en_US.UTF-8` rồi thử lại |
+| Build Debug báo `Undefined symbols … Sealable::Sealable()` | Lõi React Native dựng sẵn đang là bản Release (thường sau một lần build Release bị ngắt). Chạy `cd app/ios && rm -rf Pods/React-Core-prebuilt && pod install` rồi build lại |
+| Simulator hỏi "Open in 'Hỏi Con'?" khi chạy | Máy đang cài hai bản app khác mã ứng dụng (ví dụ bản thi cũ). Xoá bản cũ khỏi simulator, hoặc đồng bộ mã ứng dụng giữa `app.json` và `app/ios` |
 | App trên iPhone không mở được nữa | Hết hạn 7 ngày của Apple ID miễn phí; chạy lại `make ios-device` |
