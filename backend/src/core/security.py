@@ -1,5 +1,6 @@
 """Mã đăng nhập của máy, mã ghép máy và mã hoá dữ liệu lưu trên đĩa."""
 
+import base64
 import hashlib
 import hmac
 import os
@@ -53,3 +54,10 @@ class Cipher:
         start = len(self.MAGIC)
         nonce = blob[start : start + self.NONCE_BYTES]
         return self._aes.decrypt(nonce, blob[start + self.NONCE_BYTES :], self.MAGIC)
+
+    def encrypt_text(self, text: str) -> str:
+        """Mã hoá chuỗi để lưu vào cột chữ của cơ sở dữ liệu."""
+        return base64.urlsafe_b64encode(self.encrypt(text.encode())).decode()
+
+    def decrypt_text(self, token: str) -> str:
+        return self.decrypt(base64.urlsafe_b64decode(token.encode())).decode()

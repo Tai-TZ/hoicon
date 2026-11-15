@@ -4,7 +4,7 @@ Kho lừa đảo cộng đồng (scam_reports, scam_indicators) không trỏ t�
 để gia đình xoá tài khoản thì số lần báo cáo vẫn còn mà không lần ngược được ai đã báo.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
@@ -12,6 +12,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     Float,
     ForeignKey,
     Index,
@@ -19,6 +20,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -45,6 +47,8 @@ class Family(Base):
     id: Mapped[str] = _id_column()
     parent_title: Mapped[str] = mapped_column(String(8))
     child_title: Mapped[str] = mapped_column(String(8), default="con")
+    # Cài đặt cho máy bố mẹ do người con chỉnh từ xa; khuôn ở src/schemas/settings.py.
+    settings: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default=text("'{}'"))
     created_at: Mapped[datetime] = _created_at()
 
     members: Mapped[list["Member"]] = relationship(
@@ -63,6 +67,12 @@ class Member(Base):
     phone: Mapped[str | None] = mapped_column(String(15))
     telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
     consented_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # Cài đặt riêng của người này (giờ yên tĩnh…); khuôn ở src/schemas/settings.py.
+    settings: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default=text("'{}'"))
+    # Hồ sơ (bệnh nền, dị ứng, nơi khám…): dữ liệu sức khoẻ nên mã hoá AES-GCM rồi mới lưu (src/services/family_info.py).
+    profile_enc: Mapped[str | None] = mapped_column(Text)
+    # Ngày (giờ Việt Nam) đã gửi bản tin buổi tối cho người con này, để mỗi ngày chỉ gửi một lần.
+    last_digest_on: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = _created_at()
 
     family: Mapped[Family] = relationship(back_populates="members")
@@ -137,8 +147,16 @@ class Event(Base):
     escalated_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     seen_by: Mapped[str | None] = mapped_column(ForeignKey("members.id", ondelete="SET NULL"))
+    # Câu trả lời lấy từ lời con dặn (nếu có).
+    note_id: Mapped[str | None] = mapped_column(ForeignKey("family_notes.id", ondelete="SET NULL"))
+    # Người nên gọi theo câu trả lời (từ danh bạ gia đình), chụp lại lúc trả lời để sửa danh bạ sau không đổi lịch sử.
+    call_name: Mapped[str | None] = mapped_column(String(60))
+    call_phone: Mapped[str | None] = mapped_column(String(15))
     feedback: Mapped[str | None] = mapped_column(String(16))
     feedback_note: Mapped[str | None] = mapped_column(String(300))
+    # Bố mẹ bấm "Câu trả lời có giúp không?": số liệu để đo giá trị khi dùng thử.
+    helpful: Mapped[bool | None] = mapped_column(Boolean)
+    helpful_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     reported_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     created_at: Mapped[datetime] = _created_at()
 
@@ -156,8 +174,112 @@ class Reply(Base):
     event_id: Mapped[str | None] = mapped_column(ForeignKey("events.id", ondelete="SET NULL"))
     member_id: Mapped[str | None] = mapped_column(ForeignKey("members.id", ondelete="SET NULL"))
     from_name: Mapped[str] = mapped_column(String(50))
+    # Rỗng khi người con chỉ gửi lời nhắn thoại.
     text: Mapped[str] = mapped_column(String(300))
+    audio_key: Mapped[str | None] = mapped_column(String(200))
+    audio_type: Mapped[str | None] = mapped_column(String(32))
+    note_id: Mapped[str | None] = mapped_column(ForeignKey("family_notes.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = _created_at()
+
+
+class FamilyNote(Base):
+    """Lời con dặn: câu trả lời người con soạn sẵn (có thể kèm giọng thật) để Hỏi Con trả lời khi con vắng nhà."""
+
+    __tablename__ = "family_notes"
+
+    id: Mapped[str] = _id_column()
+    family_id: Mapped[str] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), index=True)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("members.id", ondelete="SET NULL"))
+    # Câu hỏi gốc khi lời dặn được lưu từ một câu trả lời. Không đặt khoá ngoại để tránh vòng events <-> notes;
+    # sự kiện chỉ bị xoá cùng cả gia đình nên không có giá trị treo.
+    source_event_id: Mapped[str | None] = mapped_column(String(32))
+    question: Mapped[str] = mapped_column(String(200))
+    answer: Mapped[str] = mapped_column(String(1000))
+    audio_key: Mapped[str | None] = mapped_column(String(200))
+    audio_type: Mapped[str | None] = mapped_column(String(32))
+    use_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _created_at()
+
+
+class FamilyContact(Base):
+    """Danh bạ tin cậy do người con ghi: bác sĩ, hàng xóm, người thân. Bố mẹ hỏi số là có ngay, có nút gọi."""
+
+    __tablename__ = "family_contacts"
+
+    id: Mapped[str] = _id_column()
+    family_id: Mapped[str] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(60))
+    relation: Mapped[str] = mapped_column(String(40), default="")
+    phone: Mapped[str] = mapped_column(String(15))
+    note: Mapped[str] = mapped_column(String(200), default="")
+    emergency: Mapped[bool] = mapped_column(Boolean, default=False)
+    show_on_parent_home: Mapped[bool] = mapped_column(Boolean, default=False)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _created_at()
+
+
+class Appointment(Base):
+    """Lịch hẹn (khám bệnh, việc gia đình). Máy bố mẹ tự đặt nhắc; bố mẹ hỏi "mai có lịch gì" là có câu trả lời."""
+
+    __tablename__ = "appointments"
+    __table_args__ = (Index("ix_appointments_family_starts", "family_id", "starts_at"),)
+
+    id: Mapped[str] = _id_column()
+    family_id: Mapped[str] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"))
+    member_id: Mapped[str | None] = mapped_column(ForeignKey("members.id", ondelete="SET NULL"))
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("members.id", ondelete="SET NULL"))
+    title: Mapped[str] = mapped_column(String(120))
+    place: Mapped[str] = mapped_column(String(200), default="")
+    starts_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    note: Mapped[str] = mapped_column(String(300), default="")
+    # Nhắc trước bao nhiêu phút, ví dụ [1440, 120]: trước một ngày và trước hai giờ.
+    reminders: Mapped[list[int]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class Checkin(Base):
+    """Hỏi thăm mỗi sáng: bố mẹ bấm Khoẻ / Hơi mệt / Không khoẻ; tới giờ hẹn chưa trả lời thì ghi "missed" và báo con."""
+
+    __tablename__ = "checkins"
+    __table_args__ = (
+        UniqueConstraint("member_id", "day"),
+        CheckConstraint("status IN ('good', 'tired', 'unwell', 'missed')", name="status"),
+        Index("ix_checkins_family_day", "family_id", "day"),
+    )
+
+    id: Mapped[str] = _id_column()
+    family_id: Mapped[str] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"))
+    member_id: Mapped[str] = mapped_column(ForeignKey("members.id", ondelete="CASCADE"))
+    day: Mapped[date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(8))
+    answered_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class VoiceProfile(Base):
+    """Giọng nhân bản của một người con, làm khi chính người đó đồng ý và tự thu giọng.
+
+    Bản thu gốc chỉ giữ tới khi nhân bản xong rồi xoá; nhà cung cấp giữ giọng theo `provider_voice_id`.
+    """
+
+    __tablename__ = "voice_profiles"
+    __table_args__ = (CheckConstraint("status IN ('pending', 'processing', 'ready', 'failed')", name="status"),)
+
+    id: Mapped[str] = _id_column()
+    family_id: Mapped[str] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), index=True)
+    member_id: Mapped[str] = mapped_column(ForeignKey("members.id", ondelete="CASCADE"), unique=True)
+    provider: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    provider_voice_id: Mapped[str | None] = mapped_column(String(200))
+    sample_key: Mapped[str | None] = mapped_column(String(200))
+    sample_type: Mapped[str | None] = mapped_column(String(32))
+    consent_text: Mapped[str] = mapped_column(String(500))
+    consented_at: Mapped[datetime] = _created_at()
+    error: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _created_at()
 
 
 class Prescription(Base):
