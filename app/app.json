@@ -53,13 +53,19 @@
         }
       ],
       "expo-notifications",
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Hỏi Con cần micro để nghe câu hỏi của bạn và ghi lời nhắn bằng giọng nói."
+        }
+      ],
       [
         "expo-secure-store",
         {
           "faceIDPermission": false
         }
-      ]
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,
