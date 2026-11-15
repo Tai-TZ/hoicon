@@ -117,3 +117,13 @@ def test_titles_follow_the_family():
 def test_money_is_named_first_in_the_answer():
     result = run("Không được nói với ai, chuyển tiền ngay hôm nay")
     assert result.answer.startswith("Tin này đòi chuyển tiền và dặn giữ bí mật")
+
+
+def test_notes_need_the_distinctive_words():
+    from src.services.notes import score
+
+    note = "Thuốc huyết áp uống lúc nào"
+    assert score("Con ơi thuốc huyết áp mẹ uống mấy giờ", note) >= 0.65
+    assert score("Thuốc tiểu đường uống lúc nào", note) == 0
+    assert score("Mật khẩu điện thoại là gì", "Mật khẩu wifi nhà mình là gì") == 0
+    assert score("Huyết áp bao nhiêu là cao", note) < 0.65

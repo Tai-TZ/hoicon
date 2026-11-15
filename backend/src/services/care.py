@@ -1,0 +1,242 @@
+"""Chăm từ xa cho người con bận: hỏi thăm mỗi sáng và bản tin buổi tối.
+
+- Hỏi thăm: máy bố mẹ hỏi "Hôm nay {mẹ} thấy thế nào?" (Khoẻ / Hơi mệt / Không khoẻ). Bấm "Không khoẻ" thì báo con
+  ngay; tới giờ hẹn chưa trả lời thì báo con gọi hỏi thăm. Chỉ áp dụng cho bố mẹ đã ghép máy.
+- Bản tin: mỗi tối một thông báo ngắn cho từng người con: hôm nay bố mẹ hỏi gì, Hỏi Con đã trả lời được bao nhiêu,
+  câu nào còn chờ, sáng nay khoẻ không, mai có hẹn gì. Người con nắm hết trong 30 giây.
+"""
+
+import logging
+import time as time_module
+from dataclasses import dataclass, field
+from datetime import date, datetime, time, timedelta
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from src.core.clock import VIETNAM, utcnow
+from src.db.models import AlertDelivery, Appointment, Checkin, Event, Family, Member, Reply
+from src.services.families import family_members, members_with_devices, titles_for
+from src.services.settings import FamilySettings, MemberSettings
+from src.services.titles import Titles
+
+logger = logging.getLogger(__name__)
+
+STATUS_WORDS = {"good": "khoẻ", "tired": "hơi mệt", "unwell": "không khoẻ", "missed": "chưa trả lời hỏi thăm"}
+# Câu trả lời từ những nguồn này là Hỏi Con tự trả lời được, không phải làm phiền người con.
+SELF_ANSWERED = ("note", "family", "rules", "llm")
+
+
+def vietnam_day(now: datetime) -> date:
+    return now.astimezone(VIETNAM).date()
+
+
+def at_vietnam(day: date, clock: str) -> datetime:
+    return datetime.combine(day, time.fromisoformat(clock), VIETNAM)
+
+
+def checkin_alerts(
+    member: Member, status: str, members: list[Member], titles: Titles, day: date
+) -> list[AlertDelivery]:
+    """Báo mọi người con: "không khoẻ" là khẩn (vượt giờ yên tĩnh), "chưa trả lời" thì không khẩn."""
+    who = member.display_name if member.display_name != titles.parent else titles.Parent
+    if status == "unwell":
+        title, body, urgent = (
+            f"{who} báo không khoẻ",
+            f"Sáng nay {who} bấm “Không khoẻ”. Bạn gọi hỏi thăm ngay nhé.",
+            True,
+        )
+    else:
+        title = f"{who} chưa trả lời hỏi thăm"
+        body = f"Sáng nay {who} chưa bấm trả lời câu hỏi thăm của Hỏi Con. Bạn gọi hỏi thăm nhé."
+        urgent = False
+    return [
+        AlertDelivery(
+            family_id=member.family_id,
+            member_id=child.id,
+            channel="push",
+            kind="checkin",
+            title=title,
+            body=body,
+            data={"type": "checkin", "member_id": member.id, "status": status, "day": day.isoformat()},
+            urgent=urgent,
+        )
+        for child in members
+        if child.role == "child"
+    ]
+
+
+async def record_checkin(session: AsyncSession, family: Family, member: Member, status: str, now: datetime) -> Checkin:
+    """Bố mẹ trả lời hỏi thăm hôm nay. Trả lời lại trong ngày thì ghi đè; "missed" đã ghi thì thành đã trả lời."""
+    day = vietnam_day(now)
+    checkin = await session.scalar(select(Checkin).where(Checkin.member_id == member.id, Checkin.day == day))
+    previous = checkin.status if checkin else None
+    if checkin is None:
+        checkin = Checkin(family_id=family.id, member_id=member.id, day=day, status=status)
+        session.add(checkin)
+    checkin.status = status
+    checkin.answered_at = now
+    if status == "unwell" and previous != "unwell":
+        members = await family_members(session, family.id)
+        session.add_all(checkin_alerts(member, status, members, titles_for(family, members), day))
+    return checkin
+
+
+async def checkins_since(session: AsyncSession, family_id: str, since: date) -> list[Checkin]:
+    rows = await session.scalars(
+        select(Checkin)
+        .where(Checkin.family_id == family_id, Checkin.day >= since)
+        .order_by(Checkin.day.desc(), Checkin.created_at)
+    )
+    return list(rows)
+
+
+@dataclass
+class Digest:
+    day: date
+    questions: int = 0
+    answered_by_hoicon: int = 0
+    forwarded: int = 0
+    waiting: int = 0
+    red_alerts: int = 0
+    checkins: list[tuple[str, str, str]] = field(default_factory=list)  # (member_id, tên, trạng thái)
+    tomorrow: list[Appointment] = field(default_factory=list)
+    text: str = ""
+
+
+async def build_digest(session: AsyncSession, family: Family, day: date) -> Digest:
+    members = await family_members(session, family.id)
+    titles = titles_for(family, members)
+    start = at_vietnam(day, "00:00")
+    end = start + timedelta(days=1)
+    events = list(
+        await session.scalars(
+            select(Event).where(Event.family_id == family.id, Event.created_at >= start, Event.created_at < end)
+        )
+    )
+    replied = set(
+        await session.scalars(
+            select(Reply.event_id).where(Reply.family_id == family.id, Reply.event_id.in_([e.id for e in events]))
+        )
+    )
+    digest = Digest(day=day, questions=len(events))
+    for event in events:
+        if event.risk == "red":
+            digest.red_alerts += 1
+        if event.needs_review:
+            digest.forwarded += 1
+            if event.id not in replied:
+                digest.waiting += 1
+        elif event.analyzer in SELF_ANSWERED:
+            digest.answered_by_hoicon += 1
+    names = {m.id: m.display_name for m in members}
+    for checkin in await session.scalars(select(Checkin).where(Checkin.family_id == family.id, Checkin.day == day)):
+        digest.checkins.append((checkin.member_id, names.get(checkin.member_id, titles.parent), checkin.status))
+    digest.tomorrow = list(
+        await session.scalars(
+            select(Appointment)
+            .where(
+                Appointment.family_id == family.id,
+                Appointment.starts_at >= end,
+                Appointment.starts_at < end + timedelta(days=1),
+            )
+            .order_by(Appointment.starts_at)
+        )
+    )
+    digest.text = digest_text(digest, titles)
+    return digest
+
+
+def digest_text(d: Digest, t: Titles) -> str:
+    parts = []
+    if d.questions:
+        asked = f"Hôm nay {t.parent} hỏi {d.questions} câu"
+        detail = []
+        if d.answered_by_hoicon:
+            detail.append(f"Hỏi Con đã trả lời {d.answered_by_hoicon}")
+        if d.waiting:
+            detail.append(f"{d.waiting} câu còn chờ bạn")
+        elif d.forwarded:
+            detail.append("các câu chuyển cho bạn đã có người trả lời")
+        parts.append(asked + (": " + ", ".join(detail) if detail else "") + ".")
+    else:
+        parts.append(f"Hôm nay {t.parent} chưa hỏi gì.")
+    if d.red_alerts:
+        parts.append(f"Có {d.red_alerts} cảnh báo khẩn, bạn mở app xem lại nhé.")
+    for _, name, status in d.checkins:
+        who = t.Parent if name == t.parent else name
+        parts.append(f"Sáng nay {who} {STATUS_WORDS[status]}.")
+    for appointment in d.tomorrow[:2]:
+        parts.append(f"Mai {appointment.starts_at.astimezone(VIETNAM):%H:%M} {appointment.title}.")
+    return " ".join(parts)
+
+
+class CareWorker:
+    """Chạy trong vòng nền: ghi "chưa trả lời hỏi thăm" khi quá giờ, và gửi bản tin buổi tối đúng giờ từng người con."""
+
+    # Việc tính theo phút, không cần quét mọi gia đình mỗi vòng 2 giây của bộ gửi cảnh báo.
+    EVERY_SECONDS = 60
+
+    def __init__(self, sessionmaker: async_sessionmaker[AsyncSession]) -> None:
+        self.sessionmaker = sessionmaker
+        self._last_run = -float("inf")
+
+    async def run_once(self, now: datetime | None = None) -> None:
+        if now is None:
+            if time_module.monotonic() - self._last_run < self.EVERY_SECONDS:
+                return
+            self._last_run = time_module.monotonic()
+        now = now or utcnow()
+        async with self.sessionmaker() as session:
+            for family in await session.scalars(select(Family)):
+                await self._sweep_checkins(session, family, now)
+                await self._send_digests(session, family, now)
+            await session.commit()
+
+    async def _sweep_checkins(self, session: AsyncSession, family: Family, now: datetime) -> None:
+        settings = FamilySettings.load(family.settings)
+        day = vietnam_day(now)
+        if not settings.checkin_enabled or now < at_vietnam(day, settings.checkin_deadline):
+            return
+        members = await family_members(session, family.id)
+        parents = [m for m in members if m.role == "parent"]
+        # Chỉ hỏi thăm bố mẹ đã có máy: chưa ghép máy thì "chưa trả lời" là chuyện đương nhiên, báo con chỉ gây ồn.
+        paired = await members_with_devices(session, [m.id for m in parents])
+        answered = set(
+            await session.scalars(select(Checkin.member_id).where(Checkin.family_id == family.id, Checkin.day == day))
+        )
+        titles = titles_for(family, members)
+        for parent in parents:
+            if parent.id in paired and parent.id not in answered:
+                session.add(Checkin(family_id=family.id, member_id=parent.id, day=day, status="missed"))
+                session.add_all(checkin_alerts(parent, "missed", members, titles, day))
+
+    async def _send_digests(self, session: AsyncSession, family: Family, now: datetime) -> None:
+        day = vietnam_day(now)
+        members = await family_members(session, family.id)
+        due = [
+            m
+            for m in members
+            if m.role == "child"
+            and m.last_digest_on != day
+            and (s := MemberSettings.load(m.settings)).digest_enabled
+            and now >= at_vietnam(day, s.digest_time)
+        ]
+        if not due:
+            return
+        digest = await build_digest(session, family, day)
+        titles = titles_for(family, members)
+        for child in due:
+            child.last_digest_on = day
+            session.add(
+                AlertDelivery(
+                    family_id=family.id,
+                    member_id=child.id,
+                    channel="push",
+                    kind="digest",
+                    title=f"Hôm nay của {titles.parent}",
+                    body=digest.text,
+                    data={"type": "digest", "day": day.isoformat()},
+                    urgent=False,
+                )
+            )
