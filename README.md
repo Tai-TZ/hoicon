@@ -124,8 +124,8 @@ Mở rộng: Việt Nam, rồi Đông Nam Á, rồi các nước già hoá như 
 ### Cài đặt
 
 ```bash
-git clone https://github.com/Tai-TZ/codex-hackathon-hanoi.git
-cd codex-hackathon-hanoi
+git clone https://github.com/Tai-TZ/hoicon.git
+cd hoicon
 make install
 ```
 
