@@ -1,3 +1,5 @@
+<a href="https://taithanh.ai20k.cloud/vi/projects/hoicon"><img src=".github/readme/portfolio-card.webp" width="100%" alt="HOICON: Ứng dụng iPhone giúp bố mẹ lớn tuổi kiểm tra tin nhắn lừa đảo, đơn thuốc và giấy tờ bằng ảnh chụp hoặc giọng nói. Bấm để xem case study đầy đủ trên portfolio của Nguyễn Thành Tài."></a>
+
 <p align="center">
   <img src="docs/images/logo.png" width="120" alt="Logo Hỏi Con">
 </p>
