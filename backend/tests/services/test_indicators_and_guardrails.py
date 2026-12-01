@@ -1,5 +1,12 @@
 from src.core.phone import normalize_phone
-from src.services.analysis.guardrails import guard_model_output, risk_floor, sanitize
+from src.services.analysis.guardrails import (
+    CALL_115,
+    HOLD_MONEY,
+    LOW_CONFIDENCE,
+    guard_model_output,
+    risk_floor,
+    sanitize,
+)
 from src.services.analysis.indicators import Indicator, classify, extract
 from src.services.analysis.result import Analysis
 from src.services.analysis.rules import KnownIndicator
@@ -62,6 +69,64 @@ def test_model_may_raise_risk_and_keep_its_words():
 def test_emergency_is_always_red():
     model = SAFE.model_copy(update={"kind": "emergency", "risk": "yellow"})
     assert guard_model_output(model, RULES_RED, detect("đau ngực"), []).risk == "red"
+
+
+RULES_EMERGENCY = Analysis(
+    kind="emergency",
+    risk="red",
+    confidence=0.7,
+    title="Gọi cấp cứu 115 ngay",
+    answer="Mẹ gọi ngay 115.",
+    alert_summary="Mẹ báo có dấu hiệu cấp cứu.",
+)
+
+
+def test_scam_is_never_green():
+    model = SAFE.model_copy(update={"kind": "scam"})
+    guarded = guard_model_output(model, RULES_RED, detect("hôm nay trời đẹp"), [])
+    assert guarded.risk == "yellow" and guarded.needs_review
+
+
+def test_yellow_scam_goes_to_child():
+    model = SAFE.model_copy(update={"kind": "scam", "risk": "yellow", "alert_summary": "Mẹ nhận tin lạ."})
+    guarded = guard_model_output(model, RULES_RED, detect("hôm nay trời đẹp"), [])
+    assert guarded.risk == "yellow" and guarded.needs_review and guarded.alert_summary == "Mẹ nhận tin lạ."
+
+
+def test_other_yellow_stays_in_child_feed_without_alert():
+    """Giấy tờ có tiền phải nộp, đơn thuốc chưa rõ, sức khoẻ nhẹ: Vàng nhưng không đẩy thông báo."""
+    model = SAFE.model_copy(update={"kind": "document", "risk": "yellow"})
+    assert guard_model_output(model, RULES_RED, detect("giấy báo nộp học phí"), []) == model
+
+
+def test_emergency_words_reach_child_when_model_disagrees():
+    model = SAFE.model_copy(update={"risk": "yellow", "title": "Mẹ nghỉ ngơi nhé", "actions": ["Nghỉ ngơi"]})
+    guarded = guard_model_output(model, RULES_EMERGENCY, detect("mẹ đau ngực quá"), [])
+    assert guarded.risk == "yellow" and guarded.needs_review
+    assert guarded.title == "Mẹ nghỉ ngơi nhé" and guarded.actions == [CALL_115, "Nghỉ ngơi"]
+    assert guarded.alert_summary == RULES_EMERGENCY.alert_summary
+
+
+def test_emergency_words_raise_a_green_answer_to_yellow():
+    guarded = guard_model_output(SAFE, RULES_EMERGENCY, detect("thuốc này có gây khó thở không"), [])
+    assert guarded.risk == "yellow" and guarded.needs_review and guarded.actions[0] == CALL_115
+
+
+def test_unsure_model_on_money_goes_to_child():
+    unsure = SAFE.model_copy(update={"confidence": LOW_CONFIDENCE - 0.1})
+    found = detect("họ dặn không được nói với ai")
+    assert found.signs and risk_floor(found, []) == "green"
+    guarded = guard_model_output(unsure, RULES_RED, found, [])
+    assert guarded.risk == "yellow" and guarded.needs_review and guarded.actions[0] == HOLD_MONEY
+
+
+def test_sure_model_on_money_keeps_its_answer():
+    assert guard_model_output(SAFE, RULES_RED, detect("họ dặn không được nói với ai"), []) == SAFE
+
+
+def test_unsure_model_without_money_keeps_its_answer():
+    unsure = SAFE.model_copy(update={"confidence": 0.3})
+    assert guard_model_output(unsure, RULES_RED, detect("hôm nay trời đẹp"), []) == unsure
 
 
 def test_sanitize_strips_links_and_unknown_numbers():

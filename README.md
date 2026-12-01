@@ -66,7 +66,15 @@ Mỗi câu hỏi đi theo thứ tự: **lớp an toàn** (lừa đảo rõ, số
 - **Kho cộng đồng**: số điện thoại, đường link, số tài khoản đã bị gia đình khác báo thì tin chứa chúng tự động là Đỏ.
 - **Không bao giờ nói "an toàn" cho thứ không hiểu**: ảnh (bộ luật không đọc được chữ trong ảnh) và câu hỏi chưa trả lời được thì chuyển cho người con xem và trả lời.
 
-Muốn dùng AI thì đặt `ANALYZER=llm`: chạy model mở ngay trên máy mình qua Ollama (`LLM_BASE_URL`), hoặc dùng OpenAI, Claude, Gemini. Model lỗi thì tự quay về bộ luật. Kết quả của model luôn đi qua **luật an toàn viết bằng code**: không được hạ mức rủi ro thấp hơn mức dấu hiệu cho thấy, cấp cứu luôn là Đỏ, câu trả lời không được chứa đường link hay số điện thoại lạ.
+Muốn dùng AI thì đặt `ANALYZER=llm`: chạy model mở ngay trên máy mình qua Ollama (`LLM_BASE_URL`), hoặc dùng OpenAI, Claude, Gemini. Model lỗi thì tự quay về bộ luật. Kết quả của model luôn đi qua **luật an toàn viết bằng code**: không được hạ mức rủi ro thấp hơn mức dấu hiệu cho thấy, cấp cứu luôn là Đỏ, lừa đảo không bao giờ là Xanh, câu trả lời không được chứa đường link hay số điện thoại lạ.
+
+Khi nào người con nhận thông báo (ghi rõ trong `backend/src/services/analysis/guardrails.py`):
+
+- **Đỏ**: luôn báo.
+- **Vàng lừa đảo**: báo, vì bố mẹ đã được khuyên hỏi con trước.
+- **Có từ cấp cứu** (đau ngực, khó thở…) mà model không xếp cấp cứu: vẫn báo và thêm việc "Gọi 115 nếu thấy nặng". Không ép Đỏ, vì câu hỏi về tác dụng phụ của thuốc cũng có thể chứa những từ đó.
+- **Model chưa chắc** (tự chấm dưới 0,6) mà câu có dấu hiệu lừa đảo: báo và thêm việc "Chưa chuyển tiền vội".
+- **Vàng khác** (giấy tờ có tiền phải nộp, đơn thuốc chưa rõ, sức khoẻ nhẹ): không đẩy thông báo, để người con không quen bỏ qua cảnh báo; các câu này vẫn nằm trong mục cần xem của app người con.
 
 ## Bên trong
 

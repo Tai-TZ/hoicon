@@ -154,6 +154,24 @@ async def test_llm_cannot_call_a_scam_safe(client, family, container):
     assert event["needs_review"] is True and event["analyzer"] == "llm"
 
 
+async def test_llm_yellow_scam_alerts_children(client, family, container):
+    container.analysis.llm = FakeLlm(
+        Analysis(kind="scam", risk="yellow", confidence=0.9, title="Tin này cần hỏi lại", answer="Mẹ hỏi con trước.")
+    )
+    event = await ask(client, family.parent, text="Có người nhắn tin bảo mẹ nhận quà")
+    assert event["risk"] == "yellow" and event["needs_review"] is True
+    assert event["alert_status"] == "pending" and await deliveries(container)
+
+
+async def test_llm_yellow_document_stays_in_feed_without_alert(client, family, container):
+    container.analysis.llm = FakeLlm(
+        Analysis(kind="document", risk="yellow", confidence=0.9, title="Giấy báo học phí", answer="Hạn nộp tuần sau.")
+    )
+    event = await ask(client, family.parent, text="Giấy này là gì")
+    assert event["risk"] == "yellow" and event["needs_review"] is False
+    assert event["alert_status"] == "none" and not await deliveries(container)
+
+
 async def test_llm_prescription_is_confirmed_by_parent(client, family, container):
     container.analysis.llm = FakeLlm(
         Analysis(
