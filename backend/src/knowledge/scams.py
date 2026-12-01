@@ -154,8 +154,11 @@ SIGNS: tuple[Sign, ...] = (
             "gửi tiền",
             "chuyển gấp",
             "phí nhận",
+            "chuyển giúp",
             # "đóng 2 triệu phí", "nộp 500 nghìn tiền phạt"
             "re:(đóng|nộp|chuyển)\\s+[\\d.,]+\\s*(triệu|tr|nghìn|ngàn|k|đồng|đ)\\b",
+            # "chuyển cho con 5 triệu", "chuyển vào đây 2tr"
+            "re:chuyển(\\s+\\S+){1,3}\\s+[\\d.,]+\\s*(triệu|tr|nghìn|ngàn|k|đồng|đ)\\b",
         ),
         risky_request=True,
     ),
@@ -205,7 +208,23 @@ SCENARIOS: tuple[Scenario, ...] = (
         description="Báo nợ tiền điện, sắp cắt điện, bắt cài app điện lực mới.",
         advice="Điện lực không gọi điện bắt cài ứng dụng hay chuyển tiền vào tài khoản cá nhân.",
         examples=("Nhà bà nợ tiền điện, hôm nay sẽ cắt điện, cài app EVN mới để thanh toán.",),
-        groups=(("điện lực", "evn", "tiền điện", "cắt điện"),),
+        # Nhắc tới tiền điện thôi thì chưa phải kịch bản ("chuyển khoản tiền điện cho tổ trưởng như mọi tháng"):
+        # phải có thêm doạ cắt điện, báo nợ, hoặc bắt cài app, bấm link.
+        groups=(
+            ("điện lực", "evn", "tiền điện", "cắt điện"),
+            (
+                "cắt điện",
+                "ngừng cấp điện",
+                "nợ tiền điện",
+                "nợ cước",
+                "quá hạn",
+                "app",
+                "ứng dụng",
+                "link",
+                "đường link",
+                "hoàn tiền",
+            ),
+        ),
     ),
     Scenario(
         key="bank",
@@ -270,6 +289,27 @@ SCENARIOS: tuple[Scenario, ...] = (
         advice="Gọi điện thẳng cho người đó để hỏi trước khi chuyển.",
         examples=("Chị ơi em đang kẹt, chuyển giúp em 5 triệu vào tài khoản này, mai em trả.",),
         groups=(("vay tiền", "mượn tiền", "cho em mượn", "cho mượn", "kẹt tiền"),),
+    ),
+    Scenario(
+        key="new_number",
+        title="Giả người nhà vừa đổi số",
+        description="Số lạ xưng là con cháu, báo mất máy hoặc đổi số, dặn lưu số mới rồi nhờ chuyển tiền.",
+        advice="Gọi vào số cũ của người nhà để hỏi trước khi tin số mới.",
+        examples=("Mẹ ơi con đổi số rồi, máy cũ hỏng, mẹ lưu số này nhé, chuyển giúp con 5 triệu.",),
+        groups=(
+            (
+                "đổi số",
+                "số mới",
+                "đổi sim",
+                "lưu số này",
+                "mất điện thoại",
+                "mất máy",
+                "hỏng điện thoại",
+                "điện thoại hỏng",
+                "máy cũ hỏng",
+            ),
+            ("con", "cháu", "em", "anh", "chị", "mẹ", "bố"),
+        ),
     ),
     Scenario(
         key="ward_official",

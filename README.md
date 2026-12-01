@@ -62,7 +62,7 @@ Lời cảnh báo bố mẹ tin nhất không phải của ngân hàng, mà là 
 
 Mỗi câu hỏi đi theo thứ tự: **lớp an toàn** (lừa đảo rõ, số đã bị báo, cấp cứu) → **thông tin gia đình** (danh bạ, hồ sơ, lịch hẹn) → **lời con dặn** → **trợ lý** → **chuyển cho con**. Mặc định (`ANALYZER=rules`) mọi bước chạy trong server, không gửi ảnh hay tin nhắn của gia đình cho dịch vụ AI nào:
 
-- **Sáu dấu hiệu lừa đảo và 12 kịch bản** đang phổ biến ở Việt Nam (giả công an, người thân cấp cứu, điện lực, ngân hàng xin OTP, VNeID qua link, bảo hiểm xã hội, trúng thưởng…), lấy từ cảnh báo của Bộ Công an và Hiệp hội An ninh mạng Quốc gia. Nhận được cả khi gõ không dấu.
+- **Sáu dấu hiệu lừa đảo và 13 kịch bản** đang phổ biến ở Việt Nam (giả công an, người thân cấp cứu, người nhà "vừa đổi số", điện lực, ngân hàng xin OTP, VNeID qua link, bảo hiểm xã hội, trúng thưởng…), lấy từ cảnh báo của Bộ Công an và Hiệp hội An ninh mạng Quốc gia. Nhận được cả khi gõ không dấu.
 - **Kho cộng đồng**: số điện thoại, đường link, số tài khoản đã bị gia đình khác báo thì tin chứa chúng tự động là Đỏ.
 - **Không bao giờ nói "an toàn" cho thứ không hiểu**: ảnh (bộ luật không đọc được chữ trong ảnh) và câu hỏi chưa trả lời được thì chuyển cho người con xem và trả lời.
 
@@ -115,8 +115,8 @@ flowchart LR
 
 | Bộ thử | Kết quả |
 |---|---|
-| Test tự động backend | 184 test, chạy trên cả SQLite và Postgres thật; không gọi dịch vụ ngoài nào |
-| 44 câu hỏi mẫu của bản thi, qua bộ luật (không AI) | 36/44 đúng mức; **0 câu bị hạ thấp rủi ro**; 8 câu báo thừa (chủ yếu câu hỏi đời thường được chuyển cho con trả lời) |
+| Test tự động backend | 243 test, chạy trên cả SQLite và Postgres thật; không gọi dịch vụ ngoài nào |
+| 44 câu hỏi mẫu của bản thi, qua bộ luật (không AI); chạy tự động trong test (`tests/fixtures/sample_questions.csv`) | 37/44 đúng mức; **0 câu bị hạ thấp rủi ro, 0 câu báo Đỏ nhầm**; 7 câu Vàng thừa (câu hỏi đời thường được chuyển cho con trả lời) |
 | Bản thi với Claude Sonnet và Haiku | 44/44 câu và 14/14 ảnh mẫu đúng mức |
 | Docker Compose (Postgres + API) | Migration, tạo gia đình, ghép máy, hỏi, cảnh báo chạy đầu cuối |
 

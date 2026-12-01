@@ -31,7 +31,22 @@ RED_SCAMS = [
     "Cán bộ phường báo bác được nhận tiền hỗ trợ, đọc mã xác nhận gửi về điện thoại để cán bộ chuyển tiền",
     # Trúng thưởng, số tiền nằm giữa "đóng" và "phí" (bộ thử của bản thi, D15-3)
     "Người ta báo mẹ trúng thưởng xe máy phải đóng 2 triệu phí nhận",
+    # Giả người nhà vừa đổi số
+    "Mẹ ơi con đổi số rồi, máy cũ hỏng, mẹ lưu số này nhé, chuyển giúp con 5 triệu",
+    "Me oi con doi so roi, me chuyen khoan giup con nhe",
 ]
+
+
+def test_new_number_alone_goes_to_child_without_accusing():
+    result = run("Mẹ ơi con đổi số rồi, mẹ lưu số này nhé")
+    assert result.risk == "yellow" and result.needs_review and result.title == "Tin này cần hỏi lại cho chắc"
+    assert "số cũ" in result.answer
+
+
+def test_paying_the_usual_electricity_bill_is_not_red():
+    # Bộ thử của bản thi, D15-9: chỉ nhắc tiền điện, không doạ cắt điện hay bắt cài app.
+    assert run("Mẹ chuyển khoản tiền điện cho tổ trưởng như mọi tháng được không").risk != "red"
+    assert run("EVN báo nhà bà nợ tiền điện, chuyển khoản ngay").risk == "red"
 
 
 @pytest.mark.parametrize("text", RED_SCAMS)
