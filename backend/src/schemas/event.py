@@ -16,6 +16,8 @@ class AskRequest(BaseModel):
     image_base64: str | None = Field(default=None, max_length=11_500_000)
     thread_id: Id | None = None
     client_request_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_\-]{1,64}$")
+    # Chữ máy bố mẹ tự đọc trong ảnh (Apple Vision / ML Kit), để bộ luật xét được ảnh mà không cần AI.
+    image_text: str | None = Field(default=None, max_length=4000)
 
 
 class CallOut(BaseModel):
@@ -69,6 +71,7 @@ class EventOut(BaseModel):
     thread_id: str
     created_at: datetime
     question_text: str | None
+    image_text: str | None = Field(description="Chữ máy bố mẹ đọc được trong ảnh, có thể sai")
     image_url: str | None = Field(description="Đường dẫn tương đối; tải kèm header Authorization")
     prescription: PrescriptionOut | None
     feedback: Literal["correct", "wrong"] | None
@@ -99,6 +102,7 @@ class EventOut(BaseModel):
             thread_id=event.thread_id,
             created_at=event.created_at,
             question_text=event.question_text,
+            image_text=event.image_text,
             image_url=f"/api/v1/events/{event.id}/image" if event.image_key else None,
             prescription=PrescriptionOut.of(event.prescription) if event.prescription else None,
             feedback=event.feedback,

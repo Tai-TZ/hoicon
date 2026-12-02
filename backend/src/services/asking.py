@@ -36,6 +36,8 @@ class AskRequest:
     image_base64: str | None
     thread_id: str | None
     client_request_id: str | None
+    # Chữ máy bố mẹ đọc được trong ảnh (OCR trên máy). Bỏ qua khi không có ảnh.
+    image_text: str | None = None
 
 
 def decode_image(image_base64: str | None, max_bytes: int) -> tuple[bytes, str] | None:
@@ -92,6 +94,7 @@ async def ask(
     if not text and not decoded:
         raise AppError(422, "Cần gửi ảnh hoặc câu hỏi.")
     image, image_type = decoded or (None, None)
+    image_text = ((request.image_text or "").strip() or None) if image else None
 
     thread_id = request.thread_id or new_id()
     members = await family_members(session, family.id)
@@ -103,6 +106,7 @@ async def ask(
         AnalysisInput(
             text=text,
             image=image,
+            image_text=image_text,
             titles=titles,
             history=await event_queries.thread_history(session, family.id, thread_id),
             family_phones=frozenset(phones),
@@ -131,6 +135,7 @@ async def ask(
         needs_review=result.needs_review,
         analyzer=outcome.analyzer,
         question_text=text,
+        image_text=image_text,
         note_id=outcome.note.id if outcome.note else None,
         call_name=outcome.call.name if outcome.call else None,
         call_phone=outcome.call.phone if outcome.call else None,

@@ -54,7 +54,7 @@ async def ask(body: AskRequest, auth: AuthDep, session: SessionDep, container: C
     event, alerting = await asking.ask(
         session,
         auth,
-        asking.AskRequest(body.text, body.image_base64, body.thread_id, body.client_request_id),
+        asking.AskRequest(body.text, body.image_base64, body.thread_id, body.client_request_id, body.image_text),
         container.analysis,
         container.storage,
         container.settings.max_image_bytes,
@@ -137,7 +137,7 @@ async def report(
 ) -> ReportOut:
     """Gửi tin lừa đảo lên kho cộng đồng: chỉ chữ và các số, đường link, tài khoản trong tin; không gửi ảnh."""
     event = await _event(session, auth, event_id)
-    content = (body.text or event.question_text or "").strip()
+    content = (body.text or event.question_text or event.image_text or "").strip()
     if not content:
         raise AppError(422, "Gõ lại nội dung tin lừa đảo trong ảnh để gửi lên kho chung nhé.")
     created, indicators = await scams.report_event(session, event, content, body.note, container.settings.secret_key)

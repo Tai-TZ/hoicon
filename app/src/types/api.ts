@@ -133,6 +133,8 @@ export interface AskEvent {
   thread_id: string;
   created_at: string;
   question_text: string | null;
+  /** Chữ máy bố mẹ tự đọc được trong ảnh (có thể sai chữ, mất dấu). */
+  image_text?: string | null;
   /** Đường dẫn tương đối; phải gửi kèm khoá đăng nhập khi tải. */
   image_url: string | null;
   prescription: Prescription | null;

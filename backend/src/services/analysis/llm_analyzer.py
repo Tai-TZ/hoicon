@@ -104,6 +104,10 @@ def build_messages(inp: AnalysisInput, known: list[KnownIndicator], notes: list 
         parts.append({"type": "text", "text": f"{t.Parent} nói: {inp.text}"})
     if inp.image:
         parts.append({"type": "text", "text": f"{t.Parent} gửi ảnh này, hãy xem giúp:"})
+        if inp.image_text:
+            parts.append(
+                {"type": "text", "text": f"Chữ máy đọc được trong ảnh (có thể sai chữ, mất dấu):\n{inp.image_text}"}
+            )
         b64 = base64.b64encode(inp.image).decode()
         parts.append({"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}})
     return [SystemMessage(ASK_PROMPT.format(parent=t.parent, me=t.child)), HumanMessage(content=parts)]

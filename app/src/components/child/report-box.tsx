@@ -20,7 +20,8 @@ export function canReport(event: Pick<AskEvent, 'kind' | 'risk'>): boolean {
  */
 export function ReportBox({ event, onReported }: { event: AskEvent; onReported: () => void }) {
   const [open, setOpen] = useState(false);
-  const [text, setText] = useState('');
+  // Ảnh có chữ máy bố mẹ đã đọc: điền sẵn để người con chỉ sửa chỗ đọc sai.
+  const [text, setText] = useState((event.image_text ?? '').slice(0, 2000));
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,6 +92,7 @@ export function ReportBox({ event, onReported }: { event: AskEvent; onReported: 
               value={text}
               onChangeText={setText}
               placeholder="Gõ lại chữ trong ảnh, kể cả số điện thoại hay đường link"
+              hint={event.image_text ? 'Chữ máy đọc được trong ảnh, bạn sửa lại chỗ sai nếu có.' : undefined}
               maxLength={2000}
               multiline
             />

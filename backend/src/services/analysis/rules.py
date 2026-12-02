@@ -32,6 +32,8 @@ class AnalysisInput:
     text: str | None
     image: bytes | None
     titles: Titles = field(default_factory=Titles)
+    # Chữ máy bố mẹ tự đọc trong ảnh (OCR ngay trên máy, có thể sai chữ, mất dấu). Chỉ có khi gửi ảnh.
+    image_text: str | None = None
     # (câu hỏi trước, câu trả lời trước) trong cùng cuộc trò chuyện, cũ trước.
     history: list[tuple[str | None, str]] = field(default_factory=list)
     family_phones: frozenset[str] = frozenset()
@@ -40,6 +42,11 @@ class AnalysisInput:
     forward_unanswered: bool = True
     # Thông tin gia đình (danh bạ, hồ sơ, lịch hẹn) dạng dòng chữ, chỉ đưa cho LLM khi gia đình bật LLM.
     family_lines: tuple[str, ...] = ()
+
+    @property
+    def scan_text(self) -> str | None:
+        """Câu hỏi và chữ trong ảnh: nơi tìm dấu hiệu lừa đảo, số điện thoại, đường link, số tài khoản."""
+        return "\n".join(part for part in (self.text, self.image_text) if part) or None
 
 
 def _snippet(text: str | None, limit: int = 120) -> str:
@@ -121,7 +128,7 @@ def _suspicious(inp: AnalysisInput, found: SignalReport) -> Analysis:
         title="Tin này cần hỏi lại cho chắc",
         answer=" ".join(parts),
         actions=_actions(found, [f"Chờ {t.child} xem giúp"]),
-        alert_summary=f"{t.Parent} hỏi về một tin cần xem lại ({topic}): “{_snippet(inp.text)}”.",
+        alert_summary=f"{t.Parent} hỏi về một tin cần xem lại ({topic}): “{_snippet(inp.scan_text)}”.",
         needs_review=True,
     )
 
@@ -151,7 +158,8 @@ def _image_for_child(inp: AnalysisInput) -> Analysis:
         ),
         actions=[f"Chờ {t.child} trả lời", "Chưa chuyển tiền", f"Gọi {t.child} nếu gấp"],
         alert_summary=f"{t.Parent} gửi một ảnh, nhờ {t.child} xem giúp."
-        + (f" {t.Parent} hỏi: “{_snippet(inp.text)}”." if inp.text else ""),
+        + (f" {t.Parent} hỏi: “{_snippet(inp.text)}”." if inp.text else "")
+        + (f" Chữ trong ảnh: “{_snippet(inp.image_text)}”." if inp.image_text else ""),
         needs_review=True,
     )
 

@@ -92,6 +92,14 @@ export default function EventDetail() {
       </Card>
 
       {!!event.image_url && <EventPhoto event={event} height={380} fit="contain" />}
+      {!!event.image_text && (
+        <Card>
+          <Txt size={FontSize.small} weight="bold" color={Colors.textMuted}>
+            CHỮ MÁY {t.parent.toLocaleUpperCase('vi')} ĐỌC ĐƯỢC TRONG ẢNH (CÓ THỂ SAI)
+          </Txt>
+          <Txt numberOfLines={12}>{event.image_text}</Txt>
+        </Card>
+      )}
 
       <Card>
         <Txt size={FontSize.small} weight="bold" color={Colors.textMuted}>

@@ -142,6 +142,8 @@ class Event(Base):
     needs_review: Mapped[bool] = mapped_column(Boolean, default=False)
     analyzer: Mapped[str] = mapped_column(String(16))
     question_text: Mapped[str | None] = mapped_column(Text)
+    # Chữ máy bố mẹ đọc được trong ảnh (OCR trên máy, có thể sai). Ảnh hết hạn lưu thì chữ này vẫn còn.
+    image_text: Mapped[str | None] = mapped_column(Text)
     image_key: Mapped[str | None] = mapped_column(String(200))
     image_type: Mapped[str | None] = mapped_column(String(32))
     # None: không cần báo; pending: đang gửi; delivered: đã tới ít nhất một máy; failed: không tới được máy nào.

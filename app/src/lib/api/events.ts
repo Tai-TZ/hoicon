@@ -9,6 +9,8 @@ const ASK_TIMEOUT_MS = 90_000;
 
 export interface AskInput {
   imageUri?: string;
+  /** Chữ máy tự đọc được trong ảnh (OCR ngay trên máy), để bộ luật xét được ảnh mà không cần AI. */
+  imageText?: string | null;
   text?: string;
   threadId?: string | null;
   /** Một mã cho mỗi câu hỏi, dùng lại khi bấm "Thử lại" để không báo con hai lần. */
@@ -27,6 +29,7 @@ export function ask(input: AskInput): Promise<AskEvent> {
     body: {
       text: input.text || undefined,
       image_base64: imageBase64,
+      image_text: imageBase64 && input.imageText ? input.imageText.slice(0, 4000) : undefined,
       thread_id: input.threadId ?? undefined,
       client_request_id: input.requestId,
     },

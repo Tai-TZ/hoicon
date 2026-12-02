@@ -1,7 +1,7 @@
 """Ghép các bước phân tích: dấu hiệu -> tra kho cộng đồng -> bộ luật hoặc LLM -> luật an toàn -> làm sạch câu chữ."""
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -42,8 +42,12 @@ class AnalysisService:
         family: FamilyContext | None = None,
     ) -> Outcome:
         notes = notes or []
-        found = detect(inp.text)
-        indicators = extract(inp.text)
+        found = detect(inp.scan_text)
+        if inp.image_text:
+            # Cấp cứu chỉ tính theo lời bố mẹ: ảnh giấy khám có chữ "khoa cấp cứu" không được bảo bố mẹ gọi 115.
+            found = replace(found, emergency=detect(inp.text).emergency)
+        # Số, đường link, tài khoản trong ảnh cũng được tra kho lừa đảo cộng đồng.
+        indicators = extract(inp.scan_text)
         known = await scams.lookup(session, indicators)
         # Thông tin gia đình chỉ dùng cho câu không có dấu hiệu lừa đảo nào, kể cả dấu hiệu nhẹ:
         # "bác sĩ Hùng bảo chuyển tiền" không được nhận câu "số của bác sĩ Hùng là…".
