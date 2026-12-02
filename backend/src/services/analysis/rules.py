@@ -10,13 +10,14 @@ from datetime import datetime
 
 from src.core.clock import VIETNAM, now_vietnam_text, utcnow
 from src.knowledge.scams import SCENARIO_BY_KEY, SIGN_BY_KEY
+from src.services.analysis.impostor import Impostor
 from src.services.analysis.result import Analysis
 from src.services.analysis.signals import SignalReport
 from src.services.titles import Titles
 
 INDICATOR_NAMES = {"phone": "Số điện thoại", "url": "Đường link", "bank_account": "Số tài khoản"}
 # Thứ tự việc cần làm: việc ngăn mất tiền đọc trước.
-ACTION_ORDER = ("money", "credentials", "link_install", "channel_switch", "secrecy")
+ACTION_ORDER = ("money", "impostor", "credentials", "link_install", "channel_switch", "secrecy")
 MAX_ACTIONS = 4
 
 
@@ -62,7 +63,7 @@ def _actions(found: SignalReport, tail: list[str]) -> list[str]:
 
 
 # Thứ tự nêu lý do trong câu trả lời: dấu hiệu gây mất tiền nêu trước.
-REASON_ORDER = ("money", "credentials", "link_install", "secrecy", "urgency", "channel_switch")
+REASON_ORDER = ("impostor", "money", "credentials", "link_install", "secrecy", "urgency", "channel_switch")
 
 
 def _reasons(found: SignalReport) -> str:
@@ -70,14 +71,33 @@ def _reasons(found: SignalReport) -> str:
     return " và ".join(phrases)
 
 
-def _scam_red(inp: AnalysisInput, found: SignalReport, reported: list[KnownIndicator]) -> Analysis:
+def _impostor_reason(who: Impostor) -> str:
+    if who.strange_phone:
+        return f"Tin này xưng là {who.name} nhưng gửi từ số lạ, không phải số {who.name} đã lưu trong danh bạ."
+    return f"Tin này xưng là {who.name} và báo đổi số. Hỏi Con chưa có số mới đó."
+
+
+def _impostor_advice(who: Impostor, t: Titles) -> str:
+    if who.saved_phone:
+        return f"{t.Parent} bấm nút gọi bên dưới để gọi vào số {who.name} đã lưu, hỏi cho chắc nhé."
+    return f"{t.Parent} gọi cho {who.name} bằng số quen để hỏi cho chắc nhé."
+
+
+def _scam_red(
+    inp: AnalysisInput, found: SignalReport, reported: list[KnownIndicator], who: Impostor | None = None
+) -> Analysis:
     t = inp.titles
     if reported:
         first = max(reported, key=lambda k: k.reports)
         reason = f"{INDICATOR_NAMES[first.kind]} trong tin này đã bị {first.reports} gia đình báo là lừa đảo."
+    elif who:
+        others = [key for key in found.signs if key != "impostor"]
+        reason = _impostor_reason(who) + (
+            f" Tin còn {_reasons(SignalReport(signs=others))}, đó là cách kẻ lừa đảo hay làm." if others else ""
+        )
     else:
         reason = f"Tin này {_reasons(found)}, đó là cách kẻ lừa đảo hay làm."
-    advice = SCENARIO_BY_KEY[found.scenarios[0]].advice if found.scenarios else ""
+    advice = _impostor_advice(who, t) if who else SCENARIO_BY_KEY[found.scenarios[0]].advice if found.scenarios else ""
     answer = " ".join(
         part
         for part in (reason, advice, f"{t.Parent} đừng làm theo, gọi điện cho {t.real_child} để hỏi cho chắc nhé.")
@@ -92,7 +112,8 @@ def _scam_red(inp: AnalysisInput, found: SignalReport, reported: list[KnownIndic
         title="Tin này có dấu hiệu lừa đảo",
         answer=answer,
         actions=_actions(found, ["Không làm theo tin này", f"Gọi điện cho {t.child}"]),
-        alert_summary=f"{t.Parent} nhận tin nghi lừa đảo{scenario}: {details}.",
+        alert_summary=f"{t.Parent} nhận tin nghi lừa đảo{scenario}: {details}."
+        + (f" Tin xưng là {who.name}." if who else ""),
     )
 
 
@@ -112,12 +133,14 @@ def _emergency(inp: AnalysisInput) -> Analysis:
     )
 
 
-def _suspicious(inp: AnalysisInput, found: SignalReport) -> Analysis:
+def _suspicious(inp: AnalysisInput, found: SignalReport, who: Impostor | None = None) -> Analysis:
     t = inp.titles
     parts = []
-    if found.signs:
+    if who:
+        parts += [_impostor_reason(who), _impostor_advice(who, t)]
+    elif found.signs:
         parts.append(f"Tin này {_reasons(found)}.")
-    if found.scenarios:
+    if found.scenarios and not who:
         parts.append(SCENARIO_BY_KEY[found.scenarios[0]].advice)
     parts.append(f"{t.Parent} chưa làm theo vội, chờ {t.real_child} xem giúp nhé.")
     topic = ", ".join(label.lower() for label in found.labels) or SCENARIO_BY_KEY[found.scenarios[0]].title.lower()
@@ -198,14 +221,17 @@ def _for_child(inp: AnalysisInput) -> Analysis:
     )
 
 
-def analyze_with_rules(inp: AnalysisInput, found: SignalReport, known: list[KnownIndicator]) -> Analysis:
+def analyze_with_rules(
+    inp: AnalysisInput, found: SignalReport, known: list[KnownIndicator], who: Impostor | None = None
+) -> Analysis:
+    """`who`: tin xưng tên người quen mà số lạ (src/services/analysis/impostor.py)."""
     reported = [k for k in known if k.reports > 0]
     if reported or found.strong_scam:
-        return _scam_red(inp, found, reported)
+        return _scam_red(inp, found, reported, who)
     if found.emergency:
         return _emergency(inp)
     if found.signs or found.scenarios:
-        return _suspicious(inp, found)
+        return _suspicious(inp, found, who)
     if inp.image:
         return _image_for_child(inp)
     if found.asks_time:

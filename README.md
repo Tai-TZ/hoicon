@@ -44,6 +44,7 @@ Lời cảnh báo bố mẹ tin nhất không phải của ngân hàng, mà là 
 - **Máy bố mẹ biết đang chờ ai**: câu chuyển cho con hiện thành thang từng bước: đã báo tới máy con nào (con đang trong giờ nghỉ thì ghi mấy giờ sẽ báo), Đỏ chưa ai xem thì mấy giờ Hỏi Con nhắc lại, con nào đã xem, con nào đã trả lời. Không báo được, hoặc nhắc rồi vẫn chưa ai xem, thì bảo bố mẹ gọi con; chuyện cấp cứu luôn có nút gọi 115.
 - **Hỏi lại thông tin cũ**: lời dặn, người trong danh bạ, hồ sơ, đơn thuốc quá 6 tháng chưa sửa hay xem lại thì hiện ở mục "Còn đúng không?" trong thẻ Gia đình, với nút "Vẫn đúng" và "Mở để sửa"; người con nhận một thông báo không khẩn, tối đa mỗi tháng một lần.
 - **Đọc chữ trong ảnh ngay trên máy**: trước khi gửi ảnh, máy bố mẹ tự đọc chữ (Apple Vision trên iOS, ML Kit trên Android, qua `expo-text-extractor`; tối đa 4 giây, không đọc được thì vẫn gửi ảnh). Bộ luật xét chữ đó nên ảnh tin nhắn lừa đảo được nhận ra mà không cần AI: dấu hiệu lừa đảo, số, đường link trong ảnh đều được tra; dấu hiệu cấp cứu chỉ tính theo lời bố mẹ. Thêm thư viện native nên cần build lại app.
+- **Số lạ xưng người quen**: tin nhắc tên người trong danh bạ gia đình (hoặc tên người con) mà kèm một số chưa lưu, hay báo "đổi số", "số mới", thì có dấu hiệu "Xưng người quen, số lạ": Vàng nếu chỉ có vậy, Đỏ nếu kèm đòi tiền hay kịch bản đổi số. Câu trả lời nói rõ tin xưng là ai, và nút gọi to là số người con đã lưu, không phải số trong tin.
 - **Gợi ý viết lời dặn**: bố mẹ hỏi một chuyện từ hai lần trong tuần mà chưa có lời dặn thì tab Lời dặn hiện gợi ý, điền sẵn câu con đã trả lời lần trước; hôm nào bố mẹ lại hỏi thì bản tin buổi tối nhắc. Không gợi ý cho câu về lừa đảo, mật khẩu, cấp cứu hay câu bị đánh giá Đỏ.
 - **Lời nhắn thoại**: con trả lời bằng giọng thật; máy bố mẹ phát to.
 - **Chọn giọng**: giọng của máy, một trong các giọng tiếng Việt có sẵn của máy chủ giọng (VieNeu có giọng ba miền), hoặc giọng của con. Con tự thu khoảng 30 giây, đồng ý, nghe thử, rồi mới bật; lời của người con nào được đọc bằng giọng người đó; luôn ghi rõ "giọng do máy tạo"; không bao giờ đọc cảnh báo hay chuyện tiền bạc.
@@ -120,7 +121,7 @@ flowchart LR
 
 | Bộ thử | Kết quả |
 |---|---|
-| Test tự động backend | 272 test, chạy trên cả SQLite và Postgres thật; không gọi dịch vụ ngoài nào |
+| Test tự động backend | 279 test, chạy trên cả SQLite và Postgres thật; không gọi dịch vụ ngoài nào |
 | 44 câu hỏi mẫu của bản thi, qua bộ luật (không AI); chạy tự động trong test (`tests/fixtures/sample_questions.csv`) | 37/44 đúng mức; **0 câu bị hạ thấp rủi ro, 0 câu báo Đỏ nhầm**; 7 câu Vàng thừa (câu hỏi đời thường được chuyển cho con trả lời) |
 | Bản thi với Claude Sonnet và Haiku | 44/44 câu và 14/14 ảnh mẫu đúng mức |
 | Docker Compose (Postgres + API) | Migration, tạo gia đình, ghép máy, hỏi, cảnh báo chạy đầu cuối |

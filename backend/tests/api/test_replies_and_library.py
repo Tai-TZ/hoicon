@@ -118,7 +118,7 @@ async def test_scam_check_unknown_and_patterns(client, family):
     gibberish = (await client.get("/api/v1/scams/check", params={"value": "???"}, headers=family.child)).json()
     assert gibberish["kind"] == "unknown"
     patterns = (await client.get("/api/v1/scams/patterns", headers=family.parent)).json()
-    assert len(patterns["signs"]) == 6 and any(s["key"] == "police" for s in patterns["scenarios"])
+    assert len(patterns["signs"]) == 7 and any(s["key"] == "police" for s in patterns["scenarios"])
 
 
 async def test_tts_is_off_by_default(client, family):

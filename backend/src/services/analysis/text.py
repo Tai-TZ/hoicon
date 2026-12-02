@@ -52,5 +52,13 @@ class Text:
         return cls(lower(raw), fold(raw))
 
 
+def mentions(phrase: str, text: Text) -> bool:
+    """Câu có nhắc tới cụm này (tên người). So đúng dấu; chỉ so không dấu khi cả câu được gõ không dấu,
+    để tên "Lan" không khớp nhầm chữ "lần"."""
+    if re.search(_phrase_regex(lower(phrase)), text.lower):
+        return True
+    return text.lower == text.folded and bool(re.search(_phrase_regex(fold(phrase)), text.folded))
+
+
 def any_match(matchers: tuple[Matcher, ...], text: Text) -> bool:
     return any(m.search(text) for m in matchers)

@@ -7,8 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.phone import normalize_phone
 from src.db.models import FamilyNote
+from src.knowledge.scams import SIGNS
 from src.services import notes as family_notes
 from src.services import scams
+from src.services.analysis import impostor
 from src.services.analysis.guardrails import guard_model_output, sanitize
 from src.services.analysis.indicators import PHONE_PATTERN, Indicator, extract
 from src.services.analysis.llm_analyzer import LlmAnalyzer
@@ -46,6 +48,10 @@ class AnalysisService:
         if inp.image_text:
             # Cấp cứu chỉ tính theo lời bố mẹ: ảnh giấy khám có chữ "khoa cấp cứu" không được bảo bố mẹ gọi 115.
             found = replace(found, emergency=detect(inp.text).emergency)
+        who = self._impostor(inp, family)
+        if who:
+            order = [sign.key for sign in SIGNS]
+            found = replace(found, signs=sorted({*found.signs, "impostor"}, key=order.index))
         # Số, đường link, tài khoản trong ảnh cũng được tra kho lừa đảo cộng đồng.
         indicators = extract(inp.scan_text)
         known = await scams.lookup(session, indicators)
@@ -62,7 +68,7 @@ class AnalysisService:
         if not risky and not inp.image and (match := family_notes.best_match(inp.text, notes)):
             return Outcome(family_notes.note_answer(match.note, inp.titles), [], "note", indicators, match.note)
 
-        rules = analyze_with_rules(inp, found, known)
+        rules = analyze_with_rules(inp, found, known, who)
         analysis, analyzer = rules, "rules"
         if self.llm is not None:
             try:
@@ -80,4 +86,17 @@ class AnalysisService:
             if (phone := normalize_phone(m.group(0)))
         }
         allowed = set(inp.family_phones) | {i.value for i in indicators if i.kind == "phone"} | note_phones
-        return Outcome(sanitize(analysis, allowed), found.labels, analyzer, indicators)
+        # Xưng người quen mà số lạ: nút gọi to là số người con đã lưu, không phải số trong tin.
+        call = CallTarget(who.name, who.saved_phone) if who and who.saved_phone else None
+        return Outcome(sanitize(analysis, allowed), found.labels, analyzer, indicators, call=call)
+
+    @staticmethod
+    def _impostor(inp: AnalysisInput, family: FamilyContext | None) -> impostor.Impostor | None:
+        if family is None:
+            return None
+        people = [impostor.Person(c.name, c.phone) for c in family.contacts] + [
+            impostor.Person(m.display_name, m.phone)
+            for m in family.members
+            if m.role == "child" and m.id != family.asker.id
+        ]
+        return impostor.find(inp.scan_text, people, inp.family_phones)

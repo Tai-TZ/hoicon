@@ -180,6 +180,16 @@ SIGNS: tuple[Sign, ...] = (
             "kết bạn với",
         ),
     ),
+    Sign(
+        key="impostor",
+        label="Xưng người quen, số lạ",
+        phrase="xưng là người quen nhưng gửi từ số lạ",
+        description="Tin xưng tên người trong danh bạ gia đình (con cháu, bác sĩ quen…) nhưng từ số chưa lưu, "
+        "hoặc báo vừa đổi số. Kiểu chiếm Zalo, giả người thân rất hay gặp.",
+        action="Gọi số cũ đã lưu để hỏi",
+        # Không tìm bằng mẫu chữ: so với danh bạ của từng gia đình (src/services/analysis/impostor.py).
+        patterns=(),
+    ),
 )
 
 SCENARIOS: tuple[Scenario, ...] = (
