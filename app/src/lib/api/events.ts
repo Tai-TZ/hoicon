@@ -1,6 +1,7 @@
 import type { ImageSource } from 'expo-image';
 
 import { ApiError, authedSource, request } from '@/lib/api/client';
+import { readImageText } from '@/lib/ocr';
 import { photoBase64 } from '@/lib/photo';
 import type { AskEvent, EventKind, ReportResult, Risk } from '@/types/api';
 
@@ -17,19 +18,21 @@ export interface AskInput {
   requestId: string;
 }
 
-/** Gửi ảnh hoặc chữ để được trả lời. `imageUri` là ảnh JPEG đã thu nhỏ (xem photo.ts). */
-export function ask(input: AskInput): Promise<AskEvent> {
+/** Gửi ảnh hoặc chữ để được trả lời. `imageUri` là ảnh JPEG đã thu nhỏ (xem photo.ts); chữ trong ảnh đọc ngay trên máy (ocr.ts). */
+export async function ask(input: AskInput): Promise<AskEvent> {
   const imageBase64 = input.imageUri ? photoBase64(input.imageUri) : undefined;
   if (input.imageUri && !imageBase64) {
-    return Promise.reject(new ApiError('Chưa đọc được ảnh. Chụp lại giúp nhé.', 'invalid'));
+    throw new ApiError('Chưa đọc được ảnh. Chụp lại giúp nhé.', 'invalid');
   }
+  // Đọc chữ trong ảnh ngay trên máy (tối đa vài giây); không đọc được thì vẫn gửi ảnh như thường.
+  const imageText = input.imageText ?? (input.imageUri ? await readImageText(input.imageUri) : null);
   return request<AskEvent>('/ask', {
     method: 'POST',
     timeoutMs: ASK_TIMEOUT_MS,
     body: {
       text: input.text || undefined,
       image_base64: imageBase64,
-      image_text: imageBase64 && input.imageText ? input.imageText.slice(0, 4000) : undefined,
+      image_text: imageBase64 && imageText ? imageText.slice(0, 4000) : undefined,
       thread_id: input.threadId ?? undefined,
       client_request_id: input.requestId,
     },
