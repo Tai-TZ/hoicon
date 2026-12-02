@@ -15,8 +15,11 @@ from src.schemas.family_info import (
     ContactIn,
     ContactOut,
     ContactsOut,
+    ReviewIn,
+    StaleItemOut,
+    StaleOut,
 )
-from src.services import family_info
+from src.services import family_info, info_review
 from src.services.families import Auth, family_members
 from src.services.family_info import Profile
 
@@ -160,5 +163,25 @@ async def update_appointment(
 @router.delete("/appointments/{appointment_id}", status_code=204)
 async def delete_appointment(appointment_id: str, auth: ChildDep, session: SessionDep) -> Response:
     await session.delete(await _appointment(session, auth, appointment_id))
+    await session.commit()
+    return Response(status_code=204)
+
+
+# ---------------------------------------------------------------- xem lại thông tin cũ
+
+
+@router.get("/info/stale", response_model=StaleOut)
+async def stale_info(auth: ChildDep, session: SessionDep) -> StaleOut:
+    """Lời dặn, danh bạ, hồ sơ, đơn thuốc quá 6 tháng chưa sửa hay xem lại."""
+    items = await info_review.stale(session, auth.family.id, utcnow())
+    return StaleOut(
+        items=[StaleItemOut(kind=i.kind, id=i.id, title=i.title, last_checked_at=i.last_checked_at) for i in items]
+    )
+
+
+@router.post("/info/reviews", status_code=204)
+async def review_info(body: ReviewIn, auth: ChildDep, session: SessionDep) -> Response:
+    """Người con xem lại một thông tin và thấy vẫn đúng. Sai thì sửa thông tin đó (sửa cũng tính là đã xem lại)."""
+    await info_review.confirm(session, auth.family.id, auth.member, body.kind, body.id, utcnow())
     await session.commit()
     return Response(status_code=204)

@@ -6,6 +6,7 @@ import { CheckinStrip } from '@/components/child/checkin-status';
 import { InfoEntry } from '@/components/child/info-entry';
 import { MemberRow } from '@/components/child/member-row';
 import { Page, TabHeader } from '@/components/child/page';
+import { StaleInfo } from '@/components/child/stale-info';
 import { Card, Icon, SectionTitle, SmallButton, TextLink, Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useFamilySettings } from '@/hooks/use-family-settings';
@@ -72,6 +73,8 @@ export default function FamilyTab() {
           </Card>
         </>
       )}
+
+      <StaleInfo />
 
       <SectionTitle>{`Thông tin để Hỏi Con trả lời ${t.parent}`}</SectionTitle>
       {parents.map((parent, index) => (

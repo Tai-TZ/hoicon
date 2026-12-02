@@ -1,5 +1,5 @@
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints, field_validator
 
@@ -97,3 +97,21 @@ class AppointmentOut(BaseModel):
 
 class AppointmentsOut(BaseModel):
     appointments: list[AppointmentOut]
+
+
+class StaleItemOut(BaseModel):
+    kind: Literal["note", "contact", "profile", "prescription"]
+    id: str
+    title: str
+    last_checked_at: datetime
+
+
+class StaleOut(BaseModel):
+    """Thông tin quá 6 tháng chưa sửa hay xem lại, cũ nhất trước."""
+
+    items: list[StaleItemOut]
+
+
+class ReviewIn(BaseModel):
+    kind: Literal["note", "contact", "profile", "prescription"]
+    id: Id

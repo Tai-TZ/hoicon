@@ -1,5 +1,5 @@
 import { request } from '@/lib/api/client';
-import type { Contact, ContactInput } from '@/types/api';
+import type { Contact, ContactInput, StaleItem, StaleKind } from '@/types/api';
 
 /** Danh bạ tin cậy của gia đình, theo thứ tự con đã xếp. */
 export async function listContacts(): Promise<Contact[]> {
@@ -18,4 +18,15 @@ export function updateContact(id: string, input: ContactInput): Promise<Contact>
 
 export function deleteContact(id: string): Promise<void> {
   return request<void>(`/contacts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+/** Lời dặn, danh bạ, hồ sơ, đơn thuốc quá 6 tháng chưa sửa hay xem lại, cũ nhất trước. */
+export async function listStaleInfo(): Promise<StaleItem[]> {
+  const data = await request<{ items: StaleItem[] }>('/info/stale');
+  return data.items;
+}
+
+/** Người con xem lại và thấy vẫn đúng. */
+export function confirmInfo(kind: StaleKind, id: string): Promise<void> {
+  return request<void>('/info/reviews', { method: 'POST', body: { kind, id } });
 }

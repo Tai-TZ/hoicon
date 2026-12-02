@@ -5,7 +5,7 @@
 - Bản tin: mỗi tối một thông báo ngắn cho từng người con: hôm nay bố mẹ hỏi gì, Hỏi Con đã trả lời được bao nhiêu,
   câu nào còn chờ, sáng nay khoẻ không, thuốc đã bấm "Đã uống" mấy lần, mai có hẹn gì. Người con nắm hết trong 30 giây.
   Hôm nay bố mẹ lại hỏi một chuyện đã hỏi trong tuần thì bản tin nhắc viết lời dặn (src/services/note_hints.py).
-- Thuốc: xem src/services/doses.py.
+- Thuốc: xem src/services/doses.py. Thông tin cũ cần xem lại: src/services/info_review.py.
 """
 
 import logging
@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.core.clock import VIETNAM, utcnow
 from src.db.models import AlertDelivery, Appointment, Checkin, DoseLog, Event, Family, Member, Reply
-from src.services import doses, note_hints
+from src.services import doses, info_review, note_hints
 from src.services.families import family_members, members_with_devices, titles_for
 from src.services.settings import FamilySettings, MemberSettings
 from src.services.titles import Titles
@@ -202,10 +202,15 @@ class CareWorker:
 
     # Việc tính theo phút, không cần quét mọi gia đình mỗi vòng 2 giây của bộ gửi cảnh báo.
     EVERY_SECONDS = 60
+    # Nhắc xem lại thông tin cũ: xét mỗi gia đình một lần mỗi ngày, sau giờ này (giờ Việt Nam).
+    REVIEW_AT = "10:00"
 
     def __init__(self, sessionmaker: async_sessionmaker[AsyncSession]) -> None:
         self.sessionmaker = sessionmaker
         self._last_run = -float("inf")
+        # Gia đình nào đã xét thông tin cũ trong ngày nào. Khởi động lại thì xét lại, vô hại vì `info_review.sweep`
+        # tự giới hạn số lần nhắc.
+        self._reviewed_on: dict[str, date] = {}
 
     async def run_once(self, now: datetime | None = None) -> None:
         if now is None:
@@ -218,6 +223,7 @@ class CareWorker:
                 await self._sweep_checkins(session, family, now)
                 await doses.sweep(session, family, now)
                 await self._send_digests(session, family, now)
+                await self._review_info(session, family, now)
             await session.commit()
 
     async def _sweep_checkins(self, session: AsyncSession, family: Family, now: datetime) -> None:
@@ -237,6 +243,13 @@ class CareWorker:
             if parent.id in paired and parent.id not in answered:
                 session.add(Checkin(family_id=family.id, member_id=parent.id, day=day, status="missed"))
                 session.add_all(checkin_alerts(parent, "missed", members, titles, day))
+
+    async def _review_info(self, session: AsyncSession, family: Family, now: datetime) -> None:
+        day = vietnam_day(now)
+        if self._reviewed_on.get(family.id) == day or now < at_vietnam(day, self.REVIEW_AT):
+            return
+        self._reviewed_on[family.id] = day
+        await info_review.sweep(session, family, now)
 
     async def _send_digests(self, session: AsyncSession, family: Family, now: datetime) -> None:
         day = vietnam_day(now)

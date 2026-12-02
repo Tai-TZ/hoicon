@@ -47,6 +47,7 @@ def load_profile(member: Member, cipher: Cipher) -> Profile:
 def save_profile(member: Member, profile: Profile, cipher: Cipher) -> Profile:
     saved = profile.model_copy(update={"updated_at": utcnow()})
     member.profile_enc = cipher.encrypt_text(saved.model_dump_json())
+    member.profile_updated_at = saved.updated_at
     return saved
 
 

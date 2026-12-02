@@ -450,4 +450,16 @@ export type PushData =
   | { type: 'digest'; day: string }
   /** Lời nhắc hỏi thăm buổi sáng đặt trên máy bố mẹ. */
   | { type: 'checkin_reminder' }
-  | { type: 'device'; member_id: string };
+  | { type: 'device'; member_id: string }
+  /** Có thông tin quá 6 tháng chưa xem lại (gửi cho người con). */
+  | { type: 'review'; count: number };
+
+export type StaleKind = 'note' | 'contact' | 'profile' | 'prescription';
+
+/** Thông tin quá 6 tháng chưa sửa hay xem lại. */
+export interface StaleItem {
+  kind: StaleKind;
+  id: string;
+  title: string;
+  last_checked_at: string;
+}

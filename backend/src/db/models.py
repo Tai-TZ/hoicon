@@ -71,6 +71,9 @@ class Member(Base):
     settings: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default=text("'{}'"))
     # Hồ sơ (bệnh nền, dị ứng, nơi khám…): dữ liệu sức khoẻ nên mã hoá AES-GCM rồi mới lưu (src/services/family_info.py).
     profile_enc: Mapped[str | None] = mapped_column(Text)
+    # Lúc ghi hồ sơ lần cuối, để biết hồ sơ đã lâu chưa xem lại mà không phải giải mã. Hồ sơ ghi trước khi có cột
+    # này thì rỗng: coi như ghi lúc tạo thành viên.
+    profile_updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     # Ngày (giờ Việt Nam) đã gửi bản tin buổi tối cho người con này, để mỗi ngày chỉ gửi một lần.
     last_digest_on: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = _created_at()
@@ -239,6 +242,28 @@ class Appointment(Base):
     # Nhắc trước bao nhiêu phút, ví dụ [1440, 120]: trước một ngày và trước hai giờ.
     reminders: Mapped[list[int]] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = _created_at()
+
+
+class InfoReview(Base):
+    """Người con bấm "Vẫn đúng" cho một thông tin cũ (lời dặn, người trong danh bạ, hồ sơ, đơn thuốc).
+
+    Ghi riêng, không đụng `updated_at` hay `confirmed_at` của thông tin đó: đơn thuốc dùng `confirmed_at` để tính
+    giờ uống bỏ lỡ, lời dặn hiện ngày sửa cho người con.
+    """
+
+    __tablename__ = "info_reviews"
+    __table_args__ = (
+        UniqueConstraint("family_id", "kind", "item_id"),
+        CheckConstraint("kind IN ('note', 'contact', 'profile', 'prescription')", name="kind"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    family_id: Mapped[str] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(16))
+    # Không đặt khoá ngoại: trỏ tới bốn bảng khác nhau. Thông tin bị xoá thì dòng này thừa nhưng vô hại.
+    item_id: Mapped[str] = mapped_column(String(32))
+    reviewed_by: Mapped[str | None] = mapped_column(ForeignKey("members.id", ondelete="SET NULL"))
+    reviewed_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
 class Checkin(Base):
