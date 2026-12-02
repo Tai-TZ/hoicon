@@ -76,6 +76,7 @@ class EventOut(BaseModel):
     prescription: PrescriptionOut | None
     feedback: Literal["correct", "wrong"] | None
     reported: bool
+    content_reported: bool = Field(description="Có người trong nhà báo câu trả lời này sai hoặc không phù hợp")
     helpful: bool | None
     call: CallOut | None = Field(description="Người nên gọi theo câu trả lời (từ danh bạ gia đình)")
     progress: ProgressOut | None = None
@@ -107,6 +108,7 @@ class EventOut(BaseModel):
             prescription=PrescriptionOut.of(event.prescription) if event.prescription else None,
             feedback=event.feedback,
             reported=event.reported_at is not None,
+            content_reported=event.content_reported_at is not None,
             helpful=event.helpful,
             call=CallOut(name=event.call_name or "", phone=event.call_phone) if event.call_phone else None,
             progress=ProgressOut.of(progress) if progress else None,
@@ -124,6 +126,11 @@ class HelpfulRequest(BaseModel):
 
 class FeedbackRequest(BaseModel):
     verdict: Literal["correct", "wrong"]
+    note: str = Field(default="", max_length=300)
+
+
+class ContentReportRequest(BaseModel):
+    reason: Literal["wrong", "harmful", "offensive", "other"]
     note: str = Field(default="", max_length=300)
 
 

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AlertStatusCard } from '@/components/parent/alert-status';
+import { AiNotice, ContentReport } from '@/components/parent/content-report';
 import { HelpfulRow } from '@/components/parent/helpful-row';
 import { PrescriptionBlock } from '@/components/parent/prescription-block';
 import { SonAvatar } from '@/components/art/framed-avatar';
@@ -139,11 +140,13 @@ export function ResultView({
 
         <Card>
           <Txt size={FontSize.parentLarge}>{event.answer}</Txt>
+          {event.analyzer === 'llm' && <AiNotice t={t} />}
         </Card>
 
         {event.prescription && <PrescriptionBlock prescription={event.prescription} />}
 
         {askHelpful && <HelpfulRow event={event} t={t} />}
+        <ContentReport event={event} t={t} />
       </ScrollWithHint>
 
       <View style={styles.buttons}>

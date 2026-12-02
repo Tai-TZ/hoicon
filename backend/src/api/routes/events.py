@@ -10,6 +10,7 @@ from src.core.errors import AppError
 from src.db.models import Event
 from src.schemas.event import (
     AskRequest,
+    ContentReportRequest,
     EventOut,
     EventsPage,
     FeedbackRequest,
@@ -18,7 +19,7 @@ from src.schemas.event import (
     ReportOut,
     ReportRequest,
 )
-from src.services import asking, progress, scams
+from src.services import asking, content_reports, progress, scams
 from src.services import events as event_queries
 from src.services.families import Auth, family_members
 
@@ -127,6 +128,22 @@ async def feedback(event_id: str, body: FeedbackRequest, auth: ChildDep, session
     event.feedback_note = body.note.strip() or None
     await session.commit()
     return EventOut.of(event, await _names(session, auth.family.id))
+
+
+@router.post(
+    "/events/{event_id}/content-report",
+    response_model=EventOut,
+    dependencies=[limit_auth("content-report", 30, 3600)],
+)
+async def content_report(
+    event_id: str, body: ContentReportRequest, auth: AuthDep, session: SessionDep, container: ContainerDep
+) -> EventOut:
+    """Báo câu trả lời sai, nguy hiểm hay khó chịu. Bố mẹ báo thì người con được báo để xem lại."""
+    event = await _event(session, auth, event_id)
+    await content_reports.report(session, auth.family, auth.member, event, body.reason, body.note, utcnow())
+    await session.commit()
+    container.dispatcher.wake()
+    return await _one(session, auth, event, container)
 
 
 @router.post(

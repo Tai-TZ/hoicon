@@ -45,6 +45,15 @@ const SECTIONS: { icon: IconName; title: string; lines: string[] }[] = [
     ],
   },
   {
+    icon: 'megaphone',
+    title: 'Câu trả lời của trợ lý AI',
+    lines: [
+      'Một số câu trả lời do trợ lý AI viết. Những câu đó luôn ghi rõ “Trợ lý AI trả lời, có thể sai”. Việc quan trọng như tiền bạc, thuốc men, sức khoẻ, hãy hỏi lại người thân.',
+      'Dưới mỗi câu trả lời có nút báo: bố mẹ bấm “Báo câu trả lời này”, con bấm “AI nói sai” hoặc “Báo nội dung không phù hợp”. Bố mẹ báo thì con cũng được báo để xem lại câu đó cùng bố mẹ.',
+      'Câu bị báo được người vận hành Hỏi Con đọc để sửa cách trả lời: câu hỏi, chữ đọc được trong ảnh và câu trả lời, với số điện thoại đã được che. Ảnh không nằm trong phần được đọc.',
+    ],
+  },
+  {
     icon: 'trash',
     title: 'Xoá dữ liệu',
     lines: [

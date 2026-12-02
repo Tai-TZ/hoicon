@@ -19,9 +19,9 @@ export default function ChildLayout() {
   // Bấm vào thông báo (kể cả khi app đang tắt): cảnh báo thì mở thẳng cảnh báo đó;
   // "có máy mới vào gia đình" thì mở thẻ Gia đình để gỡ ngay nếu không phải người nhà;
   // hỏi thăm (không khoẻ, chưa trả lời) mở thẻ Cảnh báo có tình trạng sáng nay; bản tin mở "Hôm nay";
-  // thông tin cũ cần xem lại mở thẻ Gia đình.
+  // thông tin cũ cần xem lại mở thẻ Gia đình; bố mẹ báo một câu trả lời sai thì mở đúng câu đó.
   useNotificationTaps((data) => {
-    if (data.type === 'alert' || data.type === 'escalation') {
+    if (data.type === 'alert' || data.type === 'escalation' || data.type === 'content_report') {
       router.push({ pathname: '/child/event/[id]', params: { id: data.event_id } });
     } else if (data.type === 'device') {
       router.push('/child/family');

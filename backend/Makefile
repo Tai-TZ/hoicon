@@ -1,4 +1,4 @@
-.PHONY: install run worker migrate migration stats test test-postgres lint format check clean
+.PHONY: install run worker migrate migration stats reports test test-postgres lint format check clean
 
 VENV := .venv
 BIN := $(VENV)/bin
@@ -23,6 +23,10 @@ migrate:
 # Số liệu đợt dùng thử (chỉ số tổng hợp, không có nội dung): make stats days=28
 stats:
 	$(BIN)/python -m src.stats --days $(or $(days),28)
+
+# Câu trả lời người dùng báo sai hoặc không phù hợp (có nội dung, số điện thoại bị che): make reports days=30
+reports:
+	$(BIN)/python -m src.reports --days $(or $(days),30)
 
 # Sau khi sửa src/db/models.py: make migration m="mo ta ngan"
 migration:

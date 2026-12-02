@@ -59,6 +59,8 @@ export function pushDataOf(raw: Record<string, unknown> | undefined): PushData |
       return { type: 'checkin_reminder' };
     case 'review':
       return { type: 'review', count: Number(raw.count) || 0 };
+    case 'content_report':
+      return eventId ? { type: 'content_report', event_id: eventId } : null;
     case 'device':
       return typeof raw.member_id === 'string' ? { type: 'device', member_id: raw.member_id } : null;
     default:

@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { ContentReportBox } from '@/components/child/content-report-box';
 import { FeedbackBox } from '@/components/child/feedback-box';
 import { Page } from '@/components/child/page';
 import { ReplyBox } from '@/components/child/reply-box';
@@ -106,6 +107,11 @@ export default function EventDetail() {
           HỎI CON ĐÃ TRẢ LỜI {t.parent.toLocaleUpperCase('vi')}
         </Txt>
         <Txt>{event.answer}</Txt>
+        {event.analyzer === 'llm' && (
+          <Txt size={FontSize.small} color={Colors.textMuted}>
+            Câu trả lời do trợ lý AI viết, có thể sai.
+          </Txt>
+        )}
         {event.actions.length > 0 && (
           <View style={styles.actions}>
             {event.actions.map((action) => (
@@ -152,6 +158,7 @@ export default function EventDetail() {
       )}
 
       <FeedbackBox event={event} onChange={setEvent} />
+      <ContentReportBox event={event} onChange={setEvent} />
       {canReport(event) && <ReportBox event={event} onReported={() => setEvent({ ...event, reported: true })} />}
     </Page>
   );

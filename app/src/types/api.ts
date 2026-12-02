@@ -145,7 +145,12 @@ export interface AskEvent {
   reported: boolean;
   /** Thang chuyển tiếp (đang chờ ai). Chỉ có khi lấy một câu; null khi Hỏi Con đã tự trả lời. */
   progress?: EventProgress | null;
+  /** Có người trong nhà đã báo câu trả lời này sai hoặc không phù hợp. */
+  content_reported: boolean;
 }
+
+/** Lý do báo một câu trả lời: sai, có thể gây hại, khó chịu hoặc không phù hợp, khác. */
+export type ContentReportReason = 'wrong' | 'harmful' | 'offensive' | 'other';
 
 /** Từng người con: đang gửi, đang nghỉ (giờ yên tĩnh, `at` là lúc sẽ báo), đã tới máy (`at` là lúc gửi), không gửi được. */
 export interface ChildStep {
@@ -454,7 +459,9 @@ export type PushData =
   | { type: 'checkin_reminder' }
   | { type: 'device'; member_id: string }
   /** Có thông tin quá 6 tháng chưa xem lại (gửi cho người con). */
-  | { type: 'review'; count: number };
+  | { type: 'review'; count: number }
+  /** Bố mẹ vừa báo một câu trả lời sai hoặc không phù hợp (gửi cho người con). */
+  | { type: 'content_report'; event_id: string };
 
 export type StaleKind = 'note' | 'contact' | 'profile' | 'prescription';
 

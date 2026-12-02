@@ -163,6 +163,8 @@ class Event(Base):
     helpful: Mapped[bool | None] = mapped_column(Boolean)
     helpful_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     reported_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # Có người trong nhà bấm "Báo câu trả lời sai hoặc không phù hợp" (chi tiết ở content_reports).
+    content_reported_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     # Người con bỏ qua gợi ý "viết lời dặn" cho câu này, hoặc đã viết lời dặn từ gợi ý đó.
     note_hint_closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     created_at: Mapped[datetime] = _created_at()
@@ -410,6 +412,28 @@ class AlertDelivery(Base):
     # Khai báo quan hệ để khi ghi cùng lúc, SQLAlchemy ghi sự kiện/câu trả lời trước rồi mới ghi hàng đợi.
     event: Mapped[Event | None] = relationship()
     reply: Mapped[Reply | None] = relationship()
+
+
+class ContentReport(Base):
+    """Người trong nhà báo một câu trả lời của Hỏi Con sai, nguy hiểm hay khó chịu (điều kiện của Google Play cho
+    nội dung do AI tạo). Người vận hành xem bằng `make -C backend reports` để sửa luật, prompt hay kiến thức."""
+
+    __tablename__ = "content_reports"
+    __table_args__ = (
+        UniqueConstraint("event_id", "member_id"),
+        CheckConstraint("reason IN ('wrong', 'harmful', 'offensive', 'other')", name="reason"),
+        Index("ix_content_reports_created", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    family_id: Mapped[str] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"))
+    event_id: Mapped[str] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
+    member_id: Mapped[str | None] = mapped_column(ForeignKey("members.id", ondelete="SET NULL"))
+    reason: Mapped[str] = mapped_column(String(16))
+    note: Mapped[str] = mapped_column(String(300), default="")
+    # Ai trả lời lúc đó (rules | llm | note | family), chụp lại để thống kê theo nguồn.
+    analyzer: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = _created_at()
 
 
 class ScamReport(Base):

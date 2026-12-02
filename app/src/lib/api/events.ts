@@ -3,7 +3,7 @@ import type { ImageSource } from 'expo-image';
 import { ApiError, authedSource, request } from '@/lib/api/client';
 import { readImageText } from '@/lib/ocr';
 import { photoBase64 } from '@/lib/photo';
-import type { AskEvent, EventKind, ReportResult, Risk } from '@/types/api';
+import type { AskEvent, ContentReportReason, EventKind, ReportResult, Risk } from '@/types/api';
 
 // Đọc ảnh và trả lời có thể mất lâu khi model dự phòng phải chạy.
 const ASK_TIMEOUT_MS = 90_000;
@@ -67,6 +67,17 @@ export function sendFeedback(id: string, verdict: 'correct' | 'wrong', note?: st
 /** "Câu trả lời có giúp không?": chỉ để đo Hỏi Con có ích không, không gửi thông báo cho ai. */
 export function markHelpful(id: string, helpful: boolean): Promise<AskEvent> {
   return request<AskEvent>(`/events/${encodeURIComponent(id)}/helpful`, { method: 'POST', body: { helpful } });
+}
+
+/**
+ * Báo câu trả lời sai hoặc không phù hợp (điều kiện của Google Play cho nội dung do AI tạo). Người vận hành
+ * Hỏi Con đọc các câu bị báo để sửa; bố mẹ báo thì người con cũng được báo để xem lại cùng bố mẹ.
+ */
+export function reportContent(id: string, reason: ContentReportReason, note?: string): Promise<AskEvent> {
+  return request<AskEvent>(`/events/${encodeURIComponent(id)}/content-report`, {
+    method: 'POST',
+    body: { reason, note: note || undefined },
+  });
 }
 
 /** Chia sẻ chữ của tin lừa đảo (không bao giờ gửi ảnh) lên kho chung của cộng đồng. */
