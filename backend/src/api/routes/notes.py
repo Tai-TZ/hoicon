@@ -5,8 +5,9 @@ from fastapi import APIRouter, HTTPException, Response
 from src.api.deps import AuthDep, ChildDep, ContainerDep, SessionDep, limit_auth
 from src.core.clock import utcnow
 from src.db.models import FamilyNote
-from src.schemas.notes import NoteIn, NoteOut, NotesOut, NoteUpdate
+from src.schemas.notes import CloseHintIn, NoteHintOut, NoteHintsOut, NoteIn, NoteOut, NotesOut, NoteUpdate
 from src.services import events as event_queries
+from src.services import note_hints
 from src.services import notes as family_notes
 from src.services.families import Auth, family_members
 from src.services.media import decode_base64_media
@@ -38,6 +39,33 @@ async def list_notes(auth: AuthDep, session: SessionDep) -> NotesOut:
     return NotesOut(notes=[NoteOut.of(n, names) for n in await family_notes.for_family(session, auth.family.id)])
 
 
+@router.get("/notes/hints", response_model=NoteHintsOut)
+async def list_note_hints(auth: ChildDep, session: SessionDep) -> NoteHintsOut:
+    """Chuyện bố mẹ hỏi nhiều lần trong tuần mà chưa có lời dặn, kèm bản nháp câu trả lời nếu có."""
+    found = await note_hints.hints(session, auth.family.id, utcnow())
+    return NoteHintsOut(
+        hints=[
+            NoteHintOut(
+                question=h.question,
+                count=h.count,
+                last_asked_at=h.last_asked_at,
+                event_ids=[e.id for e in h.events],
+                draft_answer=h.draft_answer,
+                draft_from=h.draft_from,
+            )
+            for h in found
+        ]
+    )
+
+
+@router.post("/notes/hints/close", status_code=204)
+async def close_note_hint(body: CloseHintIn, auth: ChildDep, session: SessionDep) -> Response:
+    """Người con bấm "Bỏ qua" một gợi ý: các câu đó không được gợi ý lại."""
+    await note_hints.close(session, auth.family.id, body.event_ids, utcnow())
+    await session.commit()
+    return Response(status_code=204)
+
+
 @router.post("/notes", status_code=201, response_model=NoteOut, dependencies=[limit_auth("note", 60, 3600)])
 async def create_note(body: NoteIn, auth: ChildDep, session: SessionDep, container: ContainerDep) -> NoteOut:
     """Người con viết sẵn câu trả lời cho điều bố mẹ hay hỏi. Có thể kèm bản thu giọng thật."""
@@ -56,6 +84,7 @@ async def create_note(body: NoteIn, auth: ChildDep, session: SessionDep, contain
     )
     session.add(note)
     await session.flush()
+    await note_hints.close(session, auth.family.id, body.hint_event_ids, now)
     if audio:
         note.audio_key = f"families/{auth.family.id}/notes/{note.id}"
         note.audio_type = audio[1]

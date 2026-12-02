@@ -21,17 +21,26 @@ const MAX_ANSWER = 1000;
 
 /**
  * Viết hoặc sửa một lời dặn: câu bố mẹ có thể hỏi, câu con trả lời, và (không bắt buộc) giọng con đọc
- * câu trả lời. `id` = "new" để thêm; `question` điền sẵn khi bấm một gợi ý.
+ * câu trả lời. `id` = "new" để thêm; `question` (và `answer`) điền sẵn khi bấm một gợi ý. Viết từ gợi ý
+ * "hỏi nhiều lần" thì `hintEventIds` là các câu của gợi ý đó (phân cách bằng dấu phẩy), `draftFrom` cho biết
+ * bản nháp lấy từ đâu.
  */
 export default function NoteEditor() {
   const router = useRouter();
   const t = useTitles();
-  const params = useLocalSearchParams<{ id: string; question?: string; sourceEventId?: string }>();
+  const params = useLocalSearchParams<{
+    id: string;
+    question?: string;
+    answer?: string;
+    sourceEventId?: string;
+    hintEventIds?: string;
+    draftFrom?: string;
+  }>();
   const isNew = params.id === 'new';
   const [note, setNote] = useState<Note | null>(() => noteStore.get()?.find((n) => n.id === params.id) ?? null);
   const [loading, setLoading] = useState(!isNew && note === null);
   const [question, setQuestion] = useState(note?.question ?? params.question ?? '');
-  const [answer, setAnswer] = useState(note?.answer ?? '');
+  const [answer, setAnswer] = useState(note?.answer ?? params.answer ?? '');
   const [removeAudio, setRemoveAudio] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -65,7 +74,10 @@ export default function NoteEditor() {
       const input: NoteInput = { question: question.trim(), answer: answer.trim() };
       if (recorder.uri) input.audio_base64 = await recordingBase64(recorder.uri);
       else if (removeAudio) input.remove_audio = true;
-      if (isNew) await createNote({ ...input, source_event_id: params.sourceEventId ?? null });
+      if (isNew) {
+        const hintEventIds = params.hintEventIds ? params.hintEventIds.split(',') : [];
+        await createNote({ ...input, source_event_id: params.sourceEventId ?? null, hint_event_ids: hintEventIds });
+      }
       else await updateNote(params.id, input);
       discardRecording(recorder.uri);
       await syncNotes().catch(() => undefined);
@@ -124,6 +136,17 @@ export default function NoteEditor() {
         hint={`${answer.length}/${MAX_ANSWER} ký tự`}
         error={showErrors && !answer.trim() ? 'Viết câu trả lời.' : null}
       />
+
+      {isNew && params.draftFrom === 'assistant' && (
+        <Card color={Colors.warnSoft}>
+          <View style={styles.row}>
+            <Icon name="info" size={18} color={Colors.warnText} />
+            <Txt size={FontSize.small} color={Colors.warnText} style={styles.flex}>
+              Câu trả lời điền sẵn là lời Hỏi Con đã trả lời {t.parent}. Bạn đọc lại, sửa cho đúng nhà mình rồi hãy lưu.
+            </Txt>
+          </View>
+        </Card>
+      )}
 
       <SectionTitle>Giọng của bạn (không bắt buộc)</SectionTitle>
       <Txt size={FontSize.small} color={Colors.textMuted}>

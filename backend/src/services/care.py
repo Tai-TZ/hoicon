@@ -4,6 +4,7 @@
   ngay; tới giờ hẹn chưa trả lời thì báo con gọi hỏi thăm. Chỉ áp dụng cho bố mẹ đã ghép máy.
 - Bản tin: mỗi tối một thông báo ngắn cho từng người con: hôm nay bố mẹ hỏi gì, Hỏi Con đã trả lời được bao nhiêu,
   câu nào còn chờ, sáng nay khoẻ không, thuốc đã bấm "Đã uống" mấy lần, mai có hẹn gì. Người con nắm hết trong 30 giây.
+  Hôm nay bố mẹ lại hỏi một chuyện đã hỏi trong tuần thì bản tin nhắc viết lời dặn (src/services/note_hints.py).
 - Thuốc: xem src/services/doses.py.
 """
 
@@ -17,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.core.clock import VIETNAM, utcnow
 from src.db.models import AlertDelivery, Appointment, Checkin, DoseLog, Event, Family, Member, Reply
-from src.services import doses
+from src.services import doses, note_hints
 from src.services.families import family_members, members_with_devices, titles_for
 from src.services.settings import FamilySettings, MemberSettings
 from src.services.titles import Titles
@@ -104,6 +105,8 @@ class Digest:
     checkins: list[tuple[str, str, str]] = field(default_factory=list)  # (member_id, tên, trạng thái)
     doses_taken: int = 0
     doses_missed: int = 0
+    note_hint: str | None = None
+    note_hint_count: int = 0
     tomorrow: list[Appointment] = field(default_factory=list)
     text: str = ""
 
@@ -141,6 +144,11 @@ async def build_digest(session: AsyncSession, family: Family, day: date) -> Dige
             digest.doses_taken += 1
         else:
             digest.doses_missed += 1
+    # Chỉ nhắc vào hôm bố mẹ lại hỏi, không nhắc tối nào cũng như nhau.
+    for hint in await note_hints.hints(session, family.id, end):
+        if hint.last_asked_at >= start:
+            digest.note_hint, digest.note_hint_count = hint.question, hint.count
+            break
     digest.tomorrow = list(
         await session.scalars(
             select(Appointment)
@@ -178,6 +186,11 @@ def digest_text(d: Digest, t: Titles) -> str:
     if d.doses_taken or d.doses_missed:
         dose = f"Thuốc: {t.parent} đã bấm “Đã uống” {d.doses_taken} lần"
         parts.append(dose + (f", {d.doses_missed} lần chưa bấm." if d.doses_missed else "."))
+    if d.note_hint:
+        parts.append(
+            f"{t.Parent} lại hỏi “{d.note_hint}” ({d.note_hint_count} lần trong tuần). "
+            "Bạn viết lời dặn để Hỏi Con trả lời thay nhé."
+        )
     for appointment in d.tomorrow[:2]:
         parts.append(f"Mai {appointment.starts_at.astimezone(VIETNAM):%H:%M} {appointment.title}.")
     return " ".join(parts)

@@ -158,6 +158,8 @@ class Event(Base):
     helpful: Mapped[bool | None] = mapped_column(Boolean)
     helpful_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     reported_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # Người con bỏ qua gợi ý "viết lời dặn" cho câu này, hoặc đã viết lời dặn từ gợi ý đó.
+    note_hint_closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     created_at: Mapped[datetime] = _created_at()
 
     prescription: Mapped["Prescription | None"] = relationship(back_populates="event", uselist=False, lazy="selectin")

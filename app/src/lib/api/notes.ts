@@ -1,5 +1,5 @@
 import { authedSource, request } from '@/lib/api/client';
-import type { Note, NoteInput } from '@/types/api';
+import type { Note, NoteHint, NoteInput } from '@/types/api';
 
 // Gửi kèm bản ghi giọng (tới 3 MB) có thể lâu khi mạng yếu.
 const UPLOAD_TIMEOUT_MS = 60_000;
@@ -8,6 +8,17 @@ const UPLOAD_TIMEOUT_MS = 60_000;
 export async function listNotes(): Promise<Note[]> {
   const data = await request<{ notes: Note[] }>('/notes');
   return data.notes;
+}
+
+/** Chuyện bố mẹ hỏi nhiều lần trong tuần mà chưa có lời dặn, hỏi nhiều nhất trước. */
+export async function listNoteHints(): Promise<NoteHint[]> {
+  const data = await request<{ hints: NoteHint[] }>('/notes/hints');
+  return data.hints;
+}
+
+/** Bỏ qua một gợi ý: các câu đó không được gợi ý lại. */
+export function closeNoteHint(eventIds: string[]): Promise<void> {
+  return request<void>('/notes/hints/close', { method: 'POST', body: { event_ids: eventIds } });
 }
 
 export function createNote(input: NoteInput): Promise<Note> {

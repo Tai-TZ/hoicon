@@ -178,6 +178,19 @@ export interface NoteInput {
   /** Chỉ khi sửa: xoá bản ghi giọng đang có. */
   remove_audio?: boolean;
   source_event_id?: string | null;
+  /** Viết từ gợi ý "viết lời dặn": các câu của gợi ý đó, để gợi ý không hiện lại. */
+  hint_event_ids?: string[];
+}
+
+/** Chuyện bố mẹ hỏi nhiều lần trong tuần mà chưa có lời dặn. */
+export interface NoteHint {
+  question: string;
+  count: number;
+  last_asked_at: string;
+  event_ids: string[];
+  draft_answer: string | null;
+  /** reply: câu con đã trả lời trước đó; assistant: câu trợ lý đã trả lời, cần xem lại cho đúng. */
+  draft_from: 'reply' | 'assistant' | null;
 }
 
 export interface VoiceProfile {
@@ -294,6 +307,8 @@ export interface Digest {
   checkins: { member_id: string; name: string; status: CheckinStatus }[];
   doses_taken: number;
   doses_missed: number;
+  /** Chuyện hôm nay bố mẹ lại hỏi, nên viết lời dặn. */
+  note_hint: string | null;
   tomorrow: { title: string; starts_at: string }[];
   text: string;
 }

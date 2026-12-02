@@ -110,6 +110,13 @@ export default function DigestScreen() {
             {digest.waiting > 0 && (
               <SmallButton label="Xem câu đang chờ bạn" icon="chevron" tone="primary" onPress={() => router.navigate('/child')} />
             )}
+            {!!digest.note_hint && (
+              <SmallButton
+                label={`Viết lời dặn cho câu ${t.parent} hay hỏi`}
+                icon="note"
+                onPress={() => router.navigate('/child/notes')}
+              />
+            )}
           </Card>
 
           <SectionHeading icon="heart" seed={5} title="Hỏi thăm sáng nay" />

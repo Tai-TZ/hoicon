@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -16,6 +16,8 @@ class NoteIn(BaseModel):
     answer: Answer
     audio_base64: Audio = None
     source_event_id: Id | None = None
+    # Viết từ gợi ý "viết lời dặn": các câu của gợi ý đó, để gợi ý không hiện lại.
+    hint_event_ids: list[Id] = Field(default_factory=list, max_length=50)
 
 
 class NoteUpdate(BaseModel):
@@ -56,3 +58,21 @@ class NoteOut(BaseModel):
 
 class NotesOut(BaseModel):
     notes: list[NoteOut]
+
+
+class NoteHintOut(BaseModel):
+    question: str
+    count: int
+    last_asked_at: datetime
+    event_ids: list[str]
+    # reply: câu người con đã trả lời trước đó; assistant: câu trợ lý đã trả lời, người con cần xem lại cho đúng.
+    draft_answer: str | None
+    draft_from: Literal["reply", "assistant"] | None
+
+
+class NoteHintsOut(BaseModel):
+    hints: list[NoteHintOut]
+
+
+class CloseHintIn(BaseModel):
+    event_ids: list[Id] = Field(min_length=1, max_length=50)
