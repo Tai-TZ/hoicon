@@ -16,9 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from src.core.clock import utcnow
 from src.core.config import Settings
 from src.db.models import AlertDelivery, Device, Event, Family, Member, PairingCode, Reply
+from src.services import duty
 from src.services.families import family_members, titles_for
 from src.services.push import ExpoPushClient, PushError, PushMessage
-from src.services.settings import MemberSettings
+from src.services.settings import FamilySettings, MemberSettings
 from src.services.storage import FileStorage
 from src.services.telegram import TelegramService
 from src.services.titles import Titles
@@ -31,10 +32,21 @@ MAINTENANCE_EVERY_SECONDS = 3600
 
 
 def enqueue_event_alert(
-    event: Event, members: list[Member], titles: Titles, kind: str = "alert"
+    event: Event,
+    members: list[Member],
+    titles: Titles,
+    kind: str = "alert",
+    settings: FamilySettings | None = None,
+    now: datetime | None = None,
 ) -> list[AlertDelivery]:
-    """Báo cho mọi người con. Đỏ là khẩn (hiện cả khi máy bật chế độ Tập trung)."""
+    """Báo cho mọi người con. Đỏ là khẩn (hiện cả khi máy bật chế độ Tập trung).
+
+    Gia đình bật phân công thì việc không khẩn chỉ báo người trực trước (src/services/duty.py).
+    """
     urgent = event.risk == "red"
+    if kind == "alert" and settings is not None and duty.routes_in_turn(event, settings, members):
+        first = duty.next_child(duty.ordered_children(settings, members, now or utcnow()), now or utcnow())
+        members = [first] if first else []
     if kind == "escalation":
         title = f"{titles.Parent} vẫn đang chờ {titles.child} xem cảnh báo"
     elif urgent:
@@ -148,6 +160,7 @@ class AlertDispatcher:
         now = now or utcnow()
         async with self.sessionmaker() as session:
             await self._escalate(session, now)
+            await duty.hand_off(session, now)
             due = (
                 await session.scalars(
                     select(AlertDelivery)

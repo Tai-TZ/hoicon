@@ -40,6 +40,9 @@ export function ladderSteps(event: AskEvent, t: T): LadderStep[] {
     else if (c.status === 'quiet')
       steps.push({ key: `c-${c.name}`, text: `${childLabel(t, c.name)} đang trong giờ nghỉ. Hỏi Con sẽ báo lúc ${at}`, state: 'now' });
     else if (c.status === 'failed') steps.push({ key: `c-${c.name}`, text: `Chưa báo được tới máy ${who(c.name)}`, state: 'warn' });
+    else if (c.status === 'waiting')
+      // Phân công: chưa ai xem thì Hỏi Con chuyển cho người tiếp theo.
+      steps.push({ key: `c-${c.name}`, text: at ? `Chưa ai xem thì ${at} Hỏi Con chuyển cho ${who(c.name)}` : `Sau đó tới ${who(c.name)}`, state: 'next' });
     else steps.push({ key: `c-${c.name}`, text: `Đang báo cho ${who(c.name)}…`, state: 'now' });
   }
   const reached = p.children.some((c) => c.status === 'sent');
@@ -55,6 +58,9 @@ export function ladderSteps(event: AskEvent, t: T): LadderStep[] {
     steps.push({ key: 'seen', text: `${childLabel(t, event.seen_by)} đã xem${at}`, state: 'done' });
   } else {
     steps.push({ key: 'seen', text: `Chờ ${t.child} mở xem`, state: reached ? 'now' : 'next' });
+  }
+  if (p.claimed_by) {
+    steps.push({ key: 'claim', text: `${childLabel(t, p.claimed_by)} đã nhận việc này`, state: 'done' });
   }
   if (replied) {
     steps.push({ key: 'reply', text: `${childLabel(t, p.replied_by)} đã trả lời. ${t.Parent} xem lời nhắn nhé`, state: 'done' });

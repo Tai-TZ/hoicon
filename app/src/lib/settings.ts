@@ -14,6 +14,10 @@ export const DEFAULT_FAMILY_SETTINGS: FamilySettings = {
   checkin_deadline: '12:00',
   dose_check_enabled: true,
   dose_grace_minutes: 120,
+  duty_enabled: false,
+  duty_order: [],
+  duty_rotate_weekly: false,
+  handoff_minutes: 30,
 };
 
 /** Cỡ chữ trên máy bố mẹ. */

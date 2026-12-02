@@ -2,6 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { DutySettings } from '@/components/child/duty-settings';
 import { NotifyCard } from '@/components/child/notify-card';
 import { Page } from '@/components/child/page';
 import { ParentDeviceSettings } from '@/components/child/parent-device-settings';
@@ -24,7 +25,7 @@ import { signOutThisDevice } from '@/lib/sign-out-device';
 export default function SettingsScreen() {
   const router = useRouter();
   const t = useTitles();
-  const { member: self, refresh, signOut } = useSession();
+  const { member: self, members, refresh, signOut } = useSession();
 
   // Lấy cài đặt mới nhất (có thể vừa đổi trên máy của người con khác).
   useFocusEffect(
@@ -47,6 +48,13 @@ export default function SettingsScreen() {
     <Page>
       <SectionHeading icon="voice" seed={3} title={`Giọng đọc trên máy của ${t.parent}`} />
       <VoiceSettings t={t} selfId={self?.id ?? null} />
+
+      {members.filter((m) => m.role === 'child').length > 1 && (
+        <>
+          <SectionHeading icon="family" seed={7} title="Phân công giữa các con" />
+          <DutySettings t={t} />
+        </>
+      )}
 
       <SectionHeading icon="textSize" seed={5} title={`Máy của ${t.parent}`} />
       <ParentDeviceSettings t={t} />

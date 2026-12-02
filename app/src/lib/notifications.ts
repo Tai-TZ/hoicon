@@ -63,6 +63,8 @@ export function pushDataOf(raw: Record<string, unknown> | undefined): PushData |
       return { type: 'voice_proposal' };
     case 'voice_answer':
       return { type: 'voice_answer', approved: raw.approved === true };
+    case 'claim':
+      return eventId ? { type: 'claim', event_id: eventId } : null;
     case 'content_report':
       return eventId ? { type: 'content_report', event_id: eventId } : null;
     case 'device':

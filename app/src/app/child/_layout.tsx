@@ -23,7 +23,7 @@ export default function ChildLayout() {
   // hỏi thăm (không khoẻ, chưa trả lời) mở thẻ Cảnh báo có tình trạng sáng nay; bản tin mở "Hôm nay";
   // thông tin cũ cần xem lại mở thẻ Gia đình; bố mẹ báo một câu trả lời sai thì mở đúng câu đó.
   useNotificationTaps((data) => {
-    if (data.type === 'alert' || data.type === 'escalation' || data.type === 'content_report') {
+    if (data.type === 'alert' || data.type === 'escalation' || data.type === 'content_report' || data.type === 'claim') {
       router.push({ pathname: '/child/event/[id]', params: { id: data.event_id } });
     } else if (data.type === 'device') {
       router.push('/child/family');

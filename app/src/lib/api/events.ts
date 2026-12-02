@@ -69,6 +69,16 @@ export function markHelpful(id: string, helpful: boolean): Promise<AskEvent> {
   return request<AskEvent>(`/events/${encodeURIComponent(id)}/helpful`, { method: 'POST', body: { helpful } });
 }
 
+/** "Tôi nhận việc này": các con khác được báo đã có người lo. 409 khi người khác đã nhận trước. */
+export function claimEvent(id: string): Promise<AskEvent> {
+  return request<AskEvent>(`/events/${encodeURIComponent(id)}/claim`, { method: 'POST' });
+}
+
+/** Trả lại việc đã nhận. */
+export function releaseEvent(id: string): Promise<AskEvent> {
+  return request<AskEvent>(`/events/${encodeURIComponent(id)}/claim`, { method: 'DELETE' });
+}
+
 /**
  * Báo câu trả lời sai hoặc không phù hợp (điều kiện của Google Play cho nội dung do AI tạo). Người vận hành
  * Hỏi Con đọc các câu bị báo để sửa; bố mẹ báo thì người con cũng được báo để xem lại cùng bố mẹ.

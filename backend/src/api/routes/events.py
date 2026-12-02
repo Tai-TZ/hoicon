@@ -3,11 +3,12 @@
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response
+from sqlalchemy import select
 
 from src.api.deps import AuthDep, ChildDep, ContainerDep, SessionDep, limit_auth
 from src.core.clock import utcnow
 from src.core.errors import AppError
-from src.db.models import Event
+from src.db.models import AlertDelivery, Event
 from src.schemas.event import (
     AskRequest,
     ContentReportRequest,
@@ -19,9 +20,9 @@ from src.schemas.event import (
     ReportOut,
     ReportRequest,
 )
-from src.services import asking, content_reports, progress, scams
+from src.services import asking, content_reports, duty, progress, scams
 from src.services import events as event_queries
-from src.services.families import Auth, family_members
+from src.services.families import Auth, family_members, titles_for
 
 router = APIRouter(tags=["câu hỏi"])
 
@@ -104,6 +105,47 @@ async def mark_seen(event_id: str, auth: ChildDep, session: SessionDep, containe
     if event.seen_at is None:
         event.seen_at = utcnow()
         event.seen_by = auth.member.id
+        await session.commit()
+    return await _one(session, auth, event, container)
+
+
+@router.post("/events/{event_id}/claim", response_model=EventOut)
+async def claim(event_id: str, auth: ChildDep, session: SessionDep, container: ContainerDep) -> EventOut:
+    """ "Tôi nhận việc này": các con khác đã được báo thì biết đã có người lo; thôi chuyển cho người tiếp theo."""
+    event = await _event(session, auth, event_id)
+    if event.claimed_by == auth.member.id:
+        return await _one(session, auth, event, container)
+    if event.claimed_by is not None:
+        names = await _names(session, auth.family.id)
+        raise HTTPException(
+            status_code=409, detail=f"{names.get(event.claimed_by, 'Người khác')} đã nhận việc này rồi."
+        )
+    now = utcnow()
+    event.claimed_by, event.claimed_at = auth.member.id, now
+    if event.seen_at is None:
+        event.seen_at, event.seen_by = now, auth.member.id
+    notified = set(
+        await session.scalars(
+            select(AlertDelivery.member_id).where(
+                AlertDelivery.event_id == event.id,
+                AlertDelivery.kind.in_(("alert", "escalation")),
+                AlertDelivery.status == "sent",
+            )
+        )
+    )
+    members = await family_members(session, auth.family.id)
+    session.add_all(duty.claim_deliveries(event, auth.member, notified, titles_for(auth.family, members)))
+    await session.commit()
+    container.dispatcher.wake()
+    return await _one(session, auth, event, container)
+
+
+@router.delete("/events/{event_id}/claim", response_model=EventOut)
+async def release(event_id: str, auth: ChildDep, session: SessionDep, container: ContainerDep) -> EventOut:
+    """Trả lại việc đã nhận (chỉ người đã nhận)."""
+    event = await _event(session, auth, event_id)
+    if event.claimed_by == auth.member.id:
+        event.claimed_by, event.claimed_at = None, None
         await session.commit()
     return await _one(session, auth, event, container)
 

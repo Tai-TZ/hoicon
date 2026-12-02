@@ -151,7 +151,7 @@ async def ask(
     session.add(event)
     alerting = risk == "red" or result.needs_review
     if alerting:
-        session.add_all(enqueue_event_alert(event, members, titles))
+        session.add_all(enqueue_event_alert(event, members, titles, settings=FamilySettings.load(family.settings)))
 
     family_id, image_key = family.id, event.image_key
     try:

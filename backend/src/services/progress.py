@@ -12,11 +12,12 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.db.models import AlertDelivery, Event, Reply
+from src.db.models import AlertDelivery, Event, Family, Reply
+from src.services import duty
 from src.services.families import family_members
-from src.services.settings import MemberSettings
+from src.services.settings import FamilySettings, MemberSettings
 
-ChildStatus = Literal["sending", "quiet", "sent", "failed"]
+ChildStatus = Literal["sending", "quiet", "sent", "failed", "waiting"]
 
 
 @dataclass(frozen=True)
@@ -24,7 +25,8 @@ class ChildStep:
     member_id: str
     name: str
     # sending: đang gửi; quiet: con đang trong giờ yên tĩnh, `at` là lúc sẽ báo; sent: đã tới máy, `at` là lúc gửi;
-    # failed: không gửi được tới máy nào của con này.
+    # failed: không gửi được tới máy nào của con này; waiting: gia đình phân công, chưa tới lượt người này
+    # (`at`: lúc sớm nhất sẽ tới lượt nếu những người trước chưa xem).
     status: ChildStatus
     at: datetime | None = None
 
@@ -37,6 +39,8 @@ class Progress:
     reminded_at: datetime | None = None
     replied_by: str | None = None
     replied_at: datetime | None = None
+    claimed_by: str | None = None
+    claimed_at: datetime | None = None
 
 
 def _child_step(member, deliveries: list[AlertDelivery], now: datetime) -> ChildStep:
@@ -62,12 +66,27 @@ async def for_event(session: AsyncSession, event: Event, now: datetime, escalate
             select(AlertDelivery).where(AlertDelivery.event_id == event.id, AlertDelivery.kind == "alert")
         )
     )
-    progress = Progress(reminded_at=event.escalated_at)
-    for member in await family_members(session, event.family_id):
+    progress = Progress(reminded_at=event.escalated_at, claimed_at=event.claimed_at)
+    members = await family_members(session, event.family_id)
+    for member in members:
         mine = [d for d in deliveries if d.member_id == member.id]
         # Con ghép máy sau khi câu này được gửi thì không có trong thang.
         if member.role == "child" and mine:
             progress.children.append(_child_step(member, mine, now))
+        if member.id == event.claimed_by:
+            progress.claimed_by = member.display_name
+    family = await session.get(Family, event.family_id)
+    settings = FamilySettings.load(family.settings) if family else FamilySettings()
+    if duty.routes_in_turn(event, settings, members) and not event.seen_at and not event.claimed_at:
+        # Phân công: những người chưa tới lượt, theo thứ tự sẽ được chuyển.
+        notified = {d.member_id for d in deliveries}
+        last_sent = max((d.sent_at for d in deliveries if d.sent_at), default=None)
+        turn = last_sent + timedelta(minutes=settings.handoff_minutes) if last_sent else None
+        for member in duty.ordered_children(settings, members, event.created_at):
+            if member.id not in notified:
+                # Chỉ người kế tiếp biết giờ tới lượt; người sau nữa còn tuỳ người kế tiếp có xem không.
+                progress.children.append(ChildStep(member.id, member.display_name, "waiting", turn))
+                turn = None
     if event.risk == "red" and event.alert_state == "delivered" and not event.seen_at and not event.escalated_at:
         progress.remind_at = max(event.created_at + timedelta(minutes=escalate_after_minutes), now)
     first_reply = await session.scalar(

@@ -40,6 +40,7 @@ export function EventCard({
           <View style={styles.head}>
             <RiskBadge risk={event.risk} />
             {event.needs_review && <Chip label={`Cần ${t.child} xem`} icon="eye" />}
+            {!!event.claimed_by && <Chip label={`${event.claimed_by} nhận`} icon="check" />}
             <Txt size={FontSize.small} color={Colors.textMuted} style={styles.meta} numberOfLines={1}>
               {KIND_LABEL[event.kind] ?? 'Câu hỏi'} · {when(event.created_at)}
             </Txt>

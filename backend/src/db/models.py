@@ -154,6 +154,9 @@ class Event(Base):
     escalated_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     seen_by: Mapped[str | None] = mapped_column(ForeignKey("members.id", ondelete="SET NULL"))
+    # "Tôi nhận việc này" (B5): người con lo việc này, các con khác khỏi gọi trùng.
+    claimed_by: Mapped[str | None] = mapped_column(ForeignKey("members.id", ondelete="SET NULL"))
+    claimed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     # Câu trả lời lấy từ lời con dặn (nếu có).
     note_id: Mapped[str | None] = mapped_column(ForeignKey("family_notes.id", ondelete="SET NULL"))
     # Người nên gọi theo câu trả lời (từ danh bạ gia đình), chụp lại lúc trả lời để sửa danh bạ sau không đổi lịch sử.

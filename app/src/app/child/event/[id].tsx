@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { ClaimBox } from '@/components/child/claim-box';
 import { ContentReportBox } from '@/components/child/content-report-box';
 import { FeedbackBox } from '@/components/child/feedback-box';
 import { Page } from '@/components/child/page';
@@ -17,6 +18,7 @@ import { useTitles } from '@/hooks/use-titles';
 import { errorMessage, getEvent, markSeen } from '@/lib/api';
 import { clock, when } from '@/lib/format';
 import { askerLabel, type Titles } from '@/lib/honorific';
+import { useSession } from '@/lib/session';
 import { call } from '@/lib/speak';
 import type { AskEvent } from '@/types/api';
 
@@ -27,6 +29,8 @@ export default function EventDetail() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTitles();
+  const { member: self, members } = useSession();
+  const manyChildren = members.filter((m) => m.role === 'child').length > 1;
   const [event, setEvent] = useState<AskEvent | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -129,6 +133,8 @@ export default function EventDetail() {
         </Txt>
       </Card>
 
+      {/* Nhà nhiều con: ai lo việc này. */}
+      {manyChildren && (event.risk === 'red' || event.needs_review) && <ClaimBox event={event} selfId={self?.id ?? null} t={t} onChange={setEvent} />}
       <ReplyBox event={event} t={t} />
       {parentPhone && <SmallButton label={`Gọi ${t.parent}`} icon="phone" tone="danger" onPress={() => call(parentPhone)} />}
 

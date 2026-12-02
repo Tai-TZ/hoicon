@@ -27,8 +27,10 @@ class CallOut(BaseModel):
 
 class ChildStepOut(BaseModel):
     name: str
-    status: Literal["sending", "quiet", "sent", "failed"]
-    at: datetime | None = Field(description="quiet: lúc sẽ báo (hết giờ yên tĩnh); sent: lúc đã gửi tới máy")
+    status: Literal["sending", "quiet", "sent", "failed", "waiting"]
+    at: datetime | None = Field(
+        description="quiet: lúc sẽ báo (hết giờ yên tĩnh); sent: lúc đã gửi tới máy; waiting: lúc sẽ tới lượt"
+    )
 
 
 class ProgressOut(BaseModel):
@@ -39,6 +41,8 @@ class ProgressOut(BaseModel):
     reminded_at: datetime | None
     replied_by: str | None
     replied_at: datetime | None
+    claimed_by: str | None = None
+    claimed_at: datetime | None = None
 
     @classmethod
     def of(cls, progress: Progress) -> "ProgressOut":
@@ -48,6 +52,8 @@ class ProgressOut(BaseModel):
             reminded_at=progress.reminded_at,
             replied_by=progress.replied_by,
             replied_at=progress.replied_at,
+            claimed_by=progress.claimed_by,
+            claimed_at=progress.claimed_at,
         )
 
 
@@ -65,6 +71,10 @@ class EventOut(BaseModel):
     alert_status: Literal["none", "pending", "delivered", "seen", "failed"]
     seen_at: datetime | None
     seen_by: str | None
+    # "Tôi nhận việc này": tên người con đã nhận (và mã, để máy người đó hiện nút trả lại).
+    claimed_by: str | None = None
+    claimed_by_id: str | None = None
+    claimed_at: datetime | None = None
     asked_by: str | None
     analyzer: Literal["rules", "llm", "note", "family"]
     note_id: str | None = Field(description="Câu trả lời lấy từ lời con dặn; lời dặn có giọng thật thì phát giọng đó")
@@ -97,6 +107,9 @@ class EventOut(BaseModel):
             alert_status=alert_status(event),
             seen_at=event.seen_at,
             seen_by=names.get(event.seen_by) if event.seen_by else None,
+            claimed_by=names.get(event.claimed_by) if event.claimed_by else None,
+            claimed_by_id=event.claimed_by,
+            claimed_at=event.claimed_at,
             asked_by=names.get(event.asked_by) if event.asked_by else None,
             analyzer=event.analyzer,
             note_id=event.note_id,

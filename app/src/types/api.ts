@@ -35,6 +35,13 @@ export interface FamilySettings {
   /** Xác nhận uống thuốc: quá giờ uống `dose_grace_minutes` phút chưa bấm "Đã uống" thì ghi bỏ lỡ; hai lần liền thì báo con. */
   dose_check_enabled: boolean;
   dose_grace_minutes: number;
+  /** Phân công: việc không khẩn báo người trực trước, quá `handoff_minutes` chưa ai xem thì chuyển người tiếp theo. Đỏ luôn báo mọi người. */
+  duty_enabled: boolean;
+  /** Thứ tự các con (mã thành viên); người chưa có xếp cuối. */
+  duty_order: string[];
+  /** Đổi người trực mỗi tuần (thứ Hai), xoay vòng theo `duty_order`. */
+  duty_rotate_weekly: boolean;
+  handoff_minutes: number;
 }
 
 /** Cài đặt riêng của từng người: giờ yên lặng (giờ Việt Nam, cả hai cùng có hoặc cùng null). */
@@ -159,6 +166,10 @@ export interface AskEvent {
   progress?: EventProgress | null;
   /** Có người trong nhà đã báo câu trả lời này sai hoặc không phù hợp. */
   content_reported: boolean;
+  /** "Tôi nhận việc này": tên, mã và lúc người con nhận việc. */
+  claimed_by?: string | null;
+  claimed_by_id?: string | null;
+  claimed_at?: string | null;
 }
 
 /** Lý do báo một câu trả lời: sai, có thể gây hại, khó chịu hoặc không phù hợp, khác. */
@@ -167,7 +178,8 @@ export type ContentReportReason = 'wrong' | 'harmful' | 'offensive' | 'other';
 /** Từng người con: đang gửi, đang nghỉ (giờ yên tĩnh, `at` là lúc sẽ báo), đã tới máy (`at` là lúc gửi), không gửi được. */
 export interface ChildStep {
   name: string;
-  status: 'sending' | 'quiet' | 'sent' | 'failed';
+  /** waiting: gia đình phân công, chưa tới lượt người này (`at`: lúc sẽ tới lượt nếu người trước chưa xem). */
+  status: 'sending' | 'quiet' | 'sent' | 'failed' | 'waiting';
   at: string | null;
 }
 
@@ -178,6 +190,9 @@ export interface EventProgress {
   reminded_at: string | null;
   replied_by: string | null;
   replied_at: string | null;
+  /** "Tôi nhận việc này": tên người con đã nhận. */
+  claimed_by?: string | null;
+  claimed_at?: string | null;
 }
 
 export interface Reply {
@@ -477,7 +492,9 @@ export type PushData =
   /** Người con đề xuất giọng đọc mới (gửi cho bố mẹ). */
   | { type: 'voice_proposal' }
   /** Bố mẹ đã trả lời đề xuất giọng đọc (gửi cho người con đã đề xuất). */
-  | { type: 'voice_answer'; approved: boolean };
+  | { type: 'voice_answer'; approved: boolean }
+  /** Một người con đã nhận việc bố mẹ nhờ (gửi cho các con khác đã được báo). */
+  | { type: 'claim'; event_id: string };
 
 export type StaleKind = 'note' | 'contact' | 'profile' | 'prescription';
 

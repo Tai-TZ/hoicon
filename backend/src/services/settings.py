@@ -39,6 +39,14 @@ class FamilySettings(BaseModel):
     # bỏ lỡ hai lần liền thì báo con.
     dose_check_enabled: bool = True
     dose_grace_minutes: int = Field(default=120, ge=30, le=360)
+    # Phân công giữa các con (src/services/duty.py): việc không khẩn báo người trực trước, quá handoff_minutes
+    # chưa ai xem thì chuyển người tiếp theo. Đỏ luôn báo mọi người cùng lúc.
+    duty_enabled: bool = False
+    # Thứ tự các con; người chưa có trong danh sách xếp cuối, theo ngày vào gia đình.
+    duty_order: list[str] = Field(default_factory=list, max_length=20)
+    # Đổi người trực mỗi tuần (thứ Hai, giờ Việt Nam), xoay vòng theo duty_order.
+    duty_rotate_weekly: bool = False
+    handoff_minutes: int = Field(default=30, ge=10, le=240)
 
     @model_validator(mode="after")
     def _deadline_after_time(self) -> "FamilySettings":
@@ -77,6 +85,10 @@ class FamilySettingsPatch(BaseModel):
     checkin_deadline: Clock | None = None
     dose_check_enabled: bool | None = None
     dose_grace_minutes: int | None = Field(default=None, ge=30, le=360)
+    duty_enabled: bool | None = None
+    duty_order: list[Annotated[str, StringConstraints(max_length=32)]] | None = Field(default=None, max_length=20)
+    duty_rotate_weekly: bool | None = None
+    handoff_minutes: int | None = Field(default=None, ge=10, le=240)
 
 
 class MemberSettings(BaseModel):
