@@ -28,7 +28,7 @@ export default function ParentLayout() {
   const router = useRouter();
   const { parent } = useTitles();
   const settings = useFamilySettings();
-  const { member } = useSession();
+  const { member, refresh } = useSession();
   const memberId = member?.id ?? null;
 
   useEffect(() => {
@@ -64,6 +64,8 @@ export default function ParentLayout() {
 
   useNotificationReceived((data) => {
     if (data.type === 'reply') checkRepliesNow();
+    // Con vừa đề xuất giọng mới: tải lại để màn hình chính hiện thẻ hỏi đồng ý.
+    if (data.type === 'voice_proposal') refresh().catch(() => undefined);
   });
 
   // Bấm "Đã uống" ngay trên lời nhắc: ghi lại rồi mở "Thuốc hôm nay" để bố mẹ thấy đã ghi
@@ -86,6 +88,10 @@ export default function ParentLayout() {
       router.navigate('/parent/appointments');
     } else if (data.type === 'checkin_reminder') {
       router.navigate('/parent/checkin');
+    } else if (data.type === 'voice_proposal') {
+      refresh()
+        .catch(() => undefined)
+        .finally(() => router.navigate('/parent/voice'));
     }
   });
 

@@ -80,9 +80,13 @@ async def record_voice(client, container, family, clone) -> dict:
 
 
 async def use_child_voice(client, family, **extra) -> None:
+    """Người con bật giọng con, bố mẹ nghe thử rồi đồng ý (B7)."""
     body = {"voice": "child", "child_voice_member_id": family.child_member_id, **extra}
     response = await client.patch("/api/v1/family/settings", json=body, headers=family.child)
     assert response.status_code == 200, response.text
+    if response.json()["voice_proposal"]:
+        approved = await client.post("/api/v1/family/voice-proposal/approve", headers=family.parent)
+        assert approved.status_code == 200, approved.text
 
 
 async def test_voice_cloning_is_off_by_default(client, family):

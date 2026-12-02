@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import ValidationError
 
 from src.api.deps import TOO_FAST, AuthDep, ChildDep, ContainerDep, SessionDep, limit_ip
+from src.core.clock import utcnow
 from src.core.errors import AppError
 from src.db.models import Family, Member
 from src.schemas.family import (
@@ -20,7 +21,7 @@ from src.schemas.family import (
     UpdateFamilyRequest,
     UpdateMemberRequest,
 )
-from src.services import families
+from src.services import families, voice_proposals
 from src.services.alerts import enqueue_device_joined
 from src.services.families import Auth, family_members, members_with_devices, titles_for, voice_statuses
 from src.services.settings import FamilySettings, FamilySettingsPatch, MemberSettings, MemberSettingsPatch
@@ -112,14 +113,78 @@ async def update_family_settings(
         updated = FamilySettings.model_validate({**current.model_dump(), **changes})
     except ValidationError as e:
         raise AppError(422, e.errors()[0]["msg"].removeprefix("Value error, ")) from None
-    if updated.natural_voice and not await container.voice.is_natural_voice(updated.natural_voice):
+    await _check_voice(session, container, updated)
+    members = await family_members(session, auth.family.id)
+    ready = await voice_proposals.ready_voices(session, auth.family.id)
+    titles = titles_for(auth.family, members)
+    deliveries = voice_proposals.propose(auth.family, auth.member, members, ready, current, updated, titles, utcnow())
+    if deliveries is not None:
+        # Bố mẹ sẽ nghe một giọng khác: chờ bố mẹ đồng ý, các cài đặt khác áp dụng ngay.
+        session.add_all(deliveries)
+        updated = voice_proposals.keep_voice(current, updated)
+    elif any(field in changes for field in voice_proposals.VOICE_FIELDS):
+        auth.family.voice_proposal = None  # con đã chọn giọng khác, bỏ đề xuất đang chờ
+    wake = bool(deliveries)
+    auth.family.settings = updated.model_dump()
+    await session.commit()
+    if wake:
+        container.dispatcher.wake()
+    return FamilyOut.of(auth.family)
+
+
+async def _check_voice(session, container, settings: FamilySettings) -> None:
+    if settings.natural_voice and not await container.voice.is_natural_voice(settings.natural_voice):
         raise AppError(422, "Không có giọng này trong danh sách giọng của máy chủ.")
-    if updated.voice == "child":
-        member_id = updated.child_voice_member_id
+    if settings.voice == "child":
+        member_id = settings.child_voice_member_id
         voices = await voice_statuses(session, [member_id] if member_id else [])
         if not member_id or voices.get(member_id) != "ready":
             raise AppError(422, "Người con này chưa có giọng sẵn sàng. Thu giọng trong Cài đặt trước nhé.")
-    auth.family.settings = updated.model_dump()
+
+
+@router.post("/family/voice-proposal/approve", response_model=FamilyOut)
+async def approve_voice_proposal(auth: AuthDep, session: SessionDep, container: ContainerDep) -> FamilyOut:
+    """Bố mẹ đồng ý giọng đọc mới. Người con đã đề xuất được báo lại."""
+    return await _answer_voice_proposal(True, auth, session, container)
+
+
+@router.post("/family/voice-proposal/decline", response_model=FamilyOut)
+async def decline_voice_proposal(auth: AuthDep, session: SessionDep, container: ContainerDep) -> FamilyOut:
+    """Bố mẹ giữ giọng đọc cũ. Người con đã đề xuất được báo lại."""
+    return await _answer_voice_proposal(False, auth, session, container)
+
+
+async def _answer_voice_proposal(approved: bool, auth: Auth, session, container) -> FamilyOut:
+    if auth.member.role != "parent":
+        raise AppError(403, "Chỉ bố mẹ mới đồng ý được giọng đọc mới.")
+    family = auth.family
+    proposed = voice_proposals.proposed_settings(family)
+    if proposed is None:
+        raise AppError(409, "Không có đề xuất nào đang chờ.")
+    if approved:
+        try:
+            await _check_voice(session, container, proposed)
+        except AppError:
+            # Giọng đề xuất không còn (con đã xoá giọng, máy chủ bỏ giọng đó): bỏ đề xuất, giữ giọng cũ.
+            family.voice_proposal = None
+            await session.commit()
+            raise AppError(409, "Giọng này không còn dùng được nữa. Con chọn lại sau nhé.") from None
+        family.settings = proposed.model_dump()
+        voice_proposals.approve_voices(family, await voice_proposals.ready_voices(session, family.id), utcnow())
+    members = await family_members(session, family.id)
+    delivery = voice_proposals.answer_delivery(family, approved, members, titles_for(family, members))
+    if delivery is not None:
+        session.add(delivery)
+    family.voice_proposal = None
+    await session.commit()
+    container.dispatcher.wake()
+    return FamilyOut.of(family)
+
+
+@router.delete("/family/voice-proposal", response_model=FamilyOut)
+async def withdraw_voice_proposal(auth: ChildDep, session: SessionDep) -> FamilyOut:
+    """Người con rút lại đề xuất đổi giọng."""
+    auth.family.voice_proposal = None
     await session.commit()
     return FamilyOut.of(auth.family)
 

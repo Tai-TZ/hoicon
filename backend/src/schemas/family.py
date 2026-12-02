@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -10,11 +10,22 @@ from src.services.settings import FamilySettings, MemberSettings
 VoiceStatus = Literal["none", "pending", "processing", "ready", "failed"]
 
 
+class VoiceProposalOut(BaseModel):
+    """Đổi giọng đọc người con đề xuất, chờ bố mẹ đồng ý."""
+
+    changes: dict[str, Any]
+    summary: str
+    proposed_by: str
+    proposed_by_name: str
+    created_at: datetime
+
+
 class FamilyOut(BaseModel):
     id: str
     parent_title: ParentTitle
     child_title: ChildTitle
     settings: FamilySettings
+    voice_proposal: VoiceProposalOut | None = None
     created_at: datetime
 
     @classmethod
@@ -24,6 +35,7 @@ class FamilyOut(BaseModel):
             parent_title=family.parent_title,
             child_title=family.child_title,
             settings=FamilySettings.load(family.settings),
+            voice_proposal=VoiceProposalOut.model_validate(family.voice_proposal) if family.voice_proposal else None,
             created_at=family.created_at,
         )
 

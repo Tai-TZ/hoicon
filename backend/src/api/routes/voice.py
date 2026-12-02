@@ -28,6 +28,7 @@ from src.schemas.misc import (
 )
 from src.services import events as event_queries
 from src.services import notes as family_notes
+from src.services import voice_proposals
 from src.services.analysis.signals import detect
 from src.services.families import Auth, family_members, titles_for, voice_statuses
 from src.services.media import decode_base64_media
@@ -198,6 +199,38 @@ async def voice_preview(auth: ChildDep, session: SessionDep, container: Containe
     if not child:
         raise HTTPException(status_code=502, detail="Chưa tạo được giọng của bạn, thử lại sau nhé.")
     return TtsOut(id=audio_id, url=f"/api/v1/tts/{audio_id}", voice="child", speaker=auth.member.display_name)
+
+
+@router.post(
+    "/family/voice-proposal/preview", response_model=TtsOut, dependencies=[limit_auth("voice-preview", 20, 3600)]
+)
+async def voice_proposal_preview(auth: AuthDep, session: SessionDep, container: ContainerDep) -> TtsOut:
+    """Bố mẹ nghe thử giọng con đề xuất (một câu cố định) trước khi đồng ý."""
+    proposed = voice_proposals.proposed_settings(auth.family)
+    if proposed is None:
+        raise HTTPException(status_code=409, detail="Không có đề xuất nào đang chờ.")
+    members = await family_members(session, auth.family.id)
+    titles = titles_for(auth.family, members)
+    profile, name = None, ""
+    if proposed.voice == "child":
+        # Giọng mới cần đồng ý trước, rồi tới giọng chính gia đình chọn. Chưa đồng ý nên không lọc approved_at.
+        waiting = (auth.family.voice_proposal or {}).get("voices") or [proposed.child_voice_member_id]
+        profile = await voice_profiles.voice_of(session, waiting[0], container.voice.clone)
+        if profile is None:
+            raise HTTPException(status_code=409, detail="Giọng này chưa sẵn sàng.")
+        name = next((m.display_name for m in members if m.id == profile.member_id), "")
+        sentence = voice_profiles.preview_sentence(titles, name)
+    else:
+        sentence = f"{titles.Parent} ơi, đây là giọng đọc mới {titles.child} chọn cho {titles.parent}."
+    try:
+        audio_id, child = await _speak(container, session, sentence, profile, proposed.natural_voice)
+    except (VoiceUnavailableError, VoiceProviderError) as e:
+        raise _speak_errors(container, e) from e
+    if profile is not None and not child:
+        raise HTTPException(status_code=502, detail="Chưa tạo được giọng này, thử lại sau nhé.")
+    return TtsOut(
+        id=audio_id, url=f"/api/v1/tts/{audio_id}", voice="child" if child else "default", speaker=name or None
+    )
 
 
 def _profile_out(container, profile) -> VoiceProfileOut:

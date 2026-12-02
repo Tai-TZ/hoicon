@@ -6,8 +6,9 @@ import { LoadingDots } from '@/components/loading';
 import { Card, Icon, SmallButton, Txt } from '@/components/ui';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useFamilySettingsEditor } from '@/hooks/use-settings-editor';
-import { ApiError, errorMessage, getVoices, requestSpeech } from '@/lib/api';
+import { ApiError, errorMessage, getVoices, requestSpeech, withdrawVoiceProposal } from '@/lib/api';
 import type { Titles } from '@/lib/honorific';
+import { useSession } from '@/lib/session';
 import { playPreview, stopSpeaking } from '@/lib/speak';
 import type { NaturalVoice, VoiceMode, VoicesInfo } from '@/types/api';
 
@@ -19,7 +20,9 @@ const SERVER_DEFAULT = '';
  * hoặc giọng của con do máy tạo. Phần nào máy chủ chưa hỗ trợ thì ẩn, kèm một dòng lý do.
  */
 export function VoiceSettings({ t, selfId }: { t: Titles; selfId: string | null }) {
-  const { value, update, error } = useFamilySettingsEditor();
+  const { value, update, error, proposal } = useFamilySettingsEditor();
+  const { refresh } = useSession();
+  const [withdrawing, setWithdrawing] = useState(false);
   const [voices, setVoices] = useState<VoicesInfo | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState<string | null>(null);
@@ -82,11 +85,37 @@ export function VoiceSettings({ t, selfId }: { t: Titles; selfId: string | null 
     child: `Lời ${t.child} viết (lời nhắn, lời dặn) đọc bằng giọng ${t.child} do máy tạo; chữ khác vẫn dùng giọng tự nhiên. Máy của ${t.parent} luôn ghi rõ “Giọng ${t.child} do máy tạo”. Nội dung về tiền, mã OTP, đường link hay cài ứng dụng không bao giờ đọc bằng giọng ${t.child}.`,
   };
 
+  const withdraw = () => {
+    setWithdrawing(true);
+    withdrawVoiceProposal()
+      .then(() => refresh())
+      .catch(() => undefined)
+      .finally(() => setWithdrawing(false));
+  };
+
   return (
     <Card>
+      {proposal && (
+        // Đổi giọng bố mẹ sẽ nghe (nhất là giọng do máy tạo) chờ bố mẹ nghe thử và đồng ý trên máy của bố mẹ.
+        <View style={styles.pending}>
+          <View style={styles.row}>
+            <Icon name="clock" size={18} color={Colors.primary} />
+            <Txt weight="bold" style={styles.flex}>
+              Đang chờ {t.parent} đồng ý giọng mới
+            </Txt>
+          </View>
+          <Txt size={FontSize.small} color={Colors.textMuted}>
+            Máy của {t.parent} đã báo và cho nghe thử. Tới khi {t.parent} đồng ý, máy vẫn đọc bằng giọng cũ.
+          </Txt>
+          <SmallButton label={withdrawing ? 'Đang huỷ…' : 'Huỷ đề xuất'} disabled={withdrawing} onPress={withdraw} />
+        </View>
+      )}
       <OptionGroup label={`Giọng đọc trên máy của ${t.parent}`} options={modes} value={value.voice} onChange={chooseMode} format={modeLabel} />
       <Txt size={FontSize.small} color={Colors.textMuted}>
         {modeHint[value.voice]}
+      </Txt>
+      <Txt size={FontSize.small} color={Colors.textMuted}>
+        Đổi sang giọng khác, hay thu giọng mới, thì máy của {t.parent} cho {t.parent} nghe thử và hỏi đồng ý trước. Quay về giọng máy thì đổi ngay.
       </Txt>
       {!voices.natural_enabled && (
         <Txt size={FontSize.small} color={Colors.textMuted}>
@@ -187,4 +216,6 @@ const styles = StyleSheet.create({
   voiceChosen: { borderColor: Colors.primary, backgroundColor: Colors.primarySoft },
   voiceText: { flex: 1, gap: Spacing.half },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  flex: { flex: 1 },
+  pending: { gap: Spacing.two, padding: Spacing.three, borderRadius: Radius.field, backgroundColor: Colors.primarySoft },
 });

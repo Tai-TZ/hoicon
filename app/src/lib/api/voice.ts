@@ -1,5 +1,5 @@
 import { ApiError, hasAuthToken, request, resolveUrl } from '@/lib/api/client';
-import type { SpeechResult, SpeechSource, VoiceProfile, VoiceScript, VoicesInfo } from '@/types/api';
+import type { Family, SpeechResult, SpeechSource, VoiceProfile, VoiceScript, VoicesInfo } from '@/types/api';
 
 const MAX_CHARS = 1500;
 // Mẫu giọng tới 10 MB.
@@ -62,4 +62,20 @@ export function uploadVoiceSample(sampleBase64: string): Promise<VoiceProfile> {
 /** Xoá mẫu giọng và giọng đã tạo ở nhà cung cấp. */
 export function deleteVoiceProfile(): Promise<void> {
   return request<void>('/voice/profile', { method: 'DELETE' });
+}
+
+/** Bố mẹ nghe thử giọng con đề xuất (một câu cố định), trước khi đồng ý. 409: không có đề xuất hay giọng chưa sẵn sàng. */
+export async function previewVoiceProposal(timeoutMs = 20_000): Promise<string> {
+  const data = await request<{ id: string; url: string }>('/family/voice-proposal/preview', { method: 'POST', timeoutMs });
+  return resolveUrl(data.url);
+}
+
+/** Bố mẹ đồng ý giọng mới, hay giữ giọng cũ. Người con đã đề xuất được báo lại. */
+export function answerVoiceProposal(approve: boolean): Promise<Family> {
+  return request<Family>(`/family/voice-proposal/${approve ? 'approve' : 'decline'}`, { method: 'POST' });
+}
+
+/** Người con rút lại đề xuất đổi giọng. */
+export function withdrawVoiceProposal(): Promise<Family> {
+  return request<Family>('/family/voice-proposal', { method: 'DELETE' });
 }

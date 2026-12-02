@@ -51,6 +51,18 @@ export interface Family {
   parent_title: ParentTitle;
   child_title: ChildTitle;
   settings: FamilySettings;
+  /** Đổi giọng đọc người con đề xuất, chờ bố mẹ nghe thử và đồng ý. */
+  voice_proposal?: VoiceProposal | null;
+  created_at: string;
+}
+
+/** Giọng đọc mới chờ bố mẹ đồng ý: đổi cài đặt giọng, hoặc một bản thu giọng bố mẹ chưa nghe. */
+export interface VoiceProposal {
+  changes: Partial<FamilySettings>;
+  /** Một đoạn ngắn đọc to cho bố mẹ: giọng mới là giọng gì, đọc những gì. */
+  summary: string;
+  proposed_by: string;
+  proposed_by_name: string;
   created_at: string;
 }
 
@@ -461,7 +473,11 @@ export type PushData =
   /** Có thông tin quá 6 tháng chưa xem lại (gửi cho người con). */
   | { type: 'review'; count: number }
   /** Bố mẹ vừa báo một câu trả lời sai hoặc không phù hợp (gửi cho người con). */
-  | { type: 'content_report'; event_id: string };
+  | { type: 'content_report'; event_id: string }
+  /** Người con đề xuất giọng đọc mới (gửi cho bố mẹ). */
+  | { type: 'voice_proposal' }
+  /** Bố mẹ đã trả lời đề xuất giọng đọc (gửi cho người con đã đề xuất). */
+  | { type: 'voice_answer'; approved: boolean };
 
 export type StaleKind = 'note' | 'contact' | 'profile' | 'prescription';
 

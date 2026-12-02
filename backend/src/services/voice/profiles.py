@@ -94,9 +94,20 @@ async def save_sample(
     profile.sample_type = media_type
     profile.consent_text = consent_text
     profile.consented_at = now
+    profile.approved_at = None  # bản thu mới: bố mẹ phải nghe và đồng ý lại
     profile.error = None
     profile.updated_at = now
+    await _drop_proposal_for(session, member.family_id, member.id)
     return profile
+
+
+async def _drop_proposal_for(session: AsyncSession, family_id: str, member_id: str) -> None:
+    """Đề xuất đang chờ nói về giọng của người này thì bỏ: bố mẹ không đồng ý một bản thu chưa nghe."""
+    from src.services.voice_proposals import mentions_member
+
+    family = await session.get(Family, family_id)
+    if family is not None and mentions_member(family, member_id):
+        family.voice_proposal = None
 
 
 async def _delete_provider_voice(clone: CloneProvider | None, profile: VoiceProfile) -> None:
@@ -121,6 +132,7 @@ async def delete_profile(
     if profile.sample_key:
         await storage.delete(profile.sample_key)
     family = await session.get(Family, profile.family_id)
+    await _drop_proposal_for(session, profile.family_id, profile.member_id)
     if family is not None:
         settings = FamilySettings.load(family.settings)
         if settings.child_voice_member_id == profile.member_id:
@@ -156,7 +168,7 @@ async def choose_voice(
     else:
         member_id = settings.child_voice_member_id
     profile = await voice_of(session, member_id, clone)
-    if profile is None:
+    if profile is None or profile.approved_at is None:  # bố mẹ chưa đồng ý bản thu này
         return None
     member = await session.get(Member, profile.member_id)
     return profile, member.display_name if member else ""
@@ -229,4 +241,7 @@ class VoiceCloneWorker:
             if self.clone.keeps_voices and profile.sample_key:
                 await self.storage.delete(profile.sample_key)
                 profile.sample_key = None
+            from src.services.voice_proposals import after_clone
+
+            await after_clone(session, profile, now)
         profile.updated_at = now

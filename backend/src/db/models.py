@@ -49,6 +49,8 @@ class Family(Base):
     child_title: Mapped[str] = mapped_column(String(8), default="con")
     # Cài đặt cho máy bố mẹ do người con chỉnh từ xa; khuôn ở src/schemas/settings.py.
     settings: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default=text("'{}'"))
+    # Đổi giọng đọc người con đề xuất, chờ bố mẹ đồng ý (src/services/voice_proposals.py).
+    voice_proposal: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = _created_at()
 
     members: Mapped[list["Member"]] = relationship(
@@ -308,6 +310,8 @@ class VoiceProfile(Base):
     sample_type: Mapped[str | None] = mapped_column(String(32))
     consent_text: Mapped[str] = mapped_column(String(500))
     consented_at: Mapped[datetime] = _created_at()
+    # Bố mẹ đã nghe thử và đồng ý bản thu này (B7). Thu lại thì xoá, phải hỏi lại.
+    approved_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     error: Mapped[str | None] = mapped_column(String(300))
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _created_at()

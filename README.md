@@ -46,6 +46,7 @@ Lời cảnh báo bố mẹ tin nhất không phải của ngân hàng, mà là 
 - **Đọc chữ trong ảnh ngay trên máy**: trước khi gửi ảnh, máy bố mẹ tự đọc chữ (Apple Vision trên iOS, ML Kit trên Android, qua `expo-text-extractor`; tối đa 4 giây, không đọc được thì vẫn gửi ảnh). Bộ luật xét chữ đó nên ảnh tin nhắn lừa đảo được nhận ra mà không cần AI: dấu hiệu lừa đảo, số, đường link trong ảnh đều được tra; dấu hiệu cấp cứu chỉ tính theo lời bố mẹ. Thêm thư viện native nên cần build lại app.
 - **Số lạ xưng người quen**: tin nhắc tên người trong danh bạ gia đình (hoặc tên người con) mà kèm một số chưa lưu, hay báo "đổi số", "số mới", thì có dấu hiệu "Xưng người quen, số lạ": Vàng nếu chỉ có vậy, Đỏ nếu kèm đòi tiền hay kịch bản đổi số. Câu trả lời nói rõ tin xưng là ai, và nút gọi to là số người con đã lưu, không phải số trong tin.
 - **Báo câu trả lời sai hoặc không phù hợp**: dưới mỗi câu trả lời, bố mẹ có dòng "Báo câu trả lời này" (bấm mới hiện ba nút to: nói sai, có thể gây hại, khó nghe), người con có "Báo nội dung không phù hợp". Bố mẹ báo thì người con được thông báo (không khẩn) để xem lại câu đó cùng bố mẹ. Câu do trợ lý AI viết luôn ghi "Trợ lý AI trả lời, có thể sai". Người vận hành đọc các câu bị báo bằng `make -C backend reports` (số điện thoại được che, không có ảnh). Trang chính sách trong app nói rõ điều này; bản công khai cho Google Play nằm ở `/privacy` trên máy chủ (cùng nội dung, `app/src/constants/privacy-policy.json`; sửa xong chạy `make policy`).
+- **Con đề xuất, bố mẹ đồng ý giọng đọc**: người con đổi giọng làm bố mẹ nghe một giọng khác (giọng tự nhiên khác, bật giọng do máy tạo, giọng con đọc ở nhiều chỗ hơn) thì chỉ lưu thành đề xuất. Máy bố mẹ báo, hiện nút to trên màn hình chính, cho nghe thử rồi hỏi "Đồng ý" hay "Giữ giọng cũ"; người con được báo lại. Đồng ý ghi theo từng bản thu, nên thu lại giọng (hay kẻ gian chiếm tài khoản rồi thu giọng khác) là phải hỏi lại. Quay về giọng máy thì đổi ngay.
 - **Gợi ý viết lời dặn**: bố mẹ hỏi một chuyện từ hai lần trong tuần mà chưa có lời dặn thì tab Lời dặn hiện gợi ý, điền sẵn câu con đã trả lời lần trước; hôm nào bố mẹ lại hỏi thì bản tin buổi tối nhắc. Không gợi ý cho câu về lừa đảo, mật khẩu, cấp cứu hay câu bị đánh giá Đỏ.
 - **Lời nhắn thoại**: con trả lời bằng giọng thật; máy bố mẹ phát to.
 - **Chọn giọng**: giọng của máy, một trong các giọng tiếng Việt có sẵn của máy chủ giọng (VieNeu có giọng ba miền), hoặc giọng của con. Con tự thu khoảng 30 giây, đồng ý, nghe thử, rồi mới bật; lời của người con nào được đọc bằng giọng người đó; luôn ghi rõ "giọng do máy tạo"; không bao giờ đọc cảnh báo hay chuyện tiền bạc.
@@ -122,7 +123,7 @@ flowchart LR
 
 | Bộ thử | Kết quả |
 |---|---|
-| Test tự động backend | 286 test, chạy trên cả SQLite và Postgres thật; không gọi dịch vụ ngoài nào |
+| Test tự động backend | 292 test, chạy trên cả SQLite và Postgres thật; không gọi dịch vụ ngoài nào |
 | 44 câu hỏi mẫu của bản thi, qua bộ luật (không AI); chạy tự động trong test (`tests/fixtures/sample_questions.csv`) | 37/44 đúng mức; **0 câu bị hạ thấp rủi ro, 0 câu báo Đỏ nhầm**; 7 câu Vàng thừa (câu hỏi đời thường được chuyển cho con trả lời) |
 | Bản thi với Claude Sonnet và Haiku | 44/44 câu và 14/14 ảnh mẫu đúng mức |
 | Docker Compose (Postgres + API) | Migration, tạo gia đình, ghép máy, hỏi, cảnh báo chạy đầu cuối |
@@ -259,7 +260,7 @@ Mọi đường dẫn bắt đầu bằng `/api/v1` (trừ `/health` và trang c
 
 | Nhóm | Endpoint |
 |---|---|
-| Gia đình | `POST /families` (người con tạo), `POST /pair` (máy mới nhập mã), `GET /me`, `PATCH`/`DELETE /family`, `PATCH /family/settings`, `POST /members`, `PATCH`/`DELETE /members/{id}`, `PATCH /members/me/settings`, `POST /pairing-codes`, `PUT /devices/me/push-token`, `DELETE /devices/me` |
+| Gia đình | `POST /families` (người con tạo), `POST /pair` (máy mới nhập mã), `GET /me`, `PATCH`/`DELETE /family`, `PATCH /family/settings`, `POST /family/voice-proposal/approve`, `/decline`, `/preview`, `DELETE /family/voice-proposal`, `POST /members`, `PATCH`/`DELETE /members/{id}`, `PATCH /members/me/settings`, `POST /pairing-codes`, `PUT /devices/me/push-token`, `DELETE /devices/me` |
 | Thông tin gia đình | `GET`/`PUT /members/{id}/profile` (mã hoá), `GET`/`POST /contacts`, `PUT`/`DELETE /contacts/{id}`, `GET`/`POST /appointments`, `PUT`/`DELETE /appointments/{id}`, `GET /info/stale`, `POST /info/reviews` (vẫn đúng) |
 | Lời con dặn | `GET`/`POST /notes`, `PUT`/`DELETE /notes/{id}`, `GET /notes/{id}/audio`, `GET /notes/hints`, `POST /notes/hints/close` |
 | Hỏi | `POST /ask` (chữ và/hoặc ảnh base64, kèm `client_request_id` chống trùng) |

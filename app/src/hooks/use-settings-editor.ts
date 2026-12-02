@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useFamilySettings } from '@/hooks/use-family-settings';
 import { errorMessage, updateFamilySettings } from '@/lib/api';
 import { useSession } from '@/lib/session';
-import type { FamilySettings } from '@/types/api';
+import type { FamilySettings, VoiceProposal } from '@/types/api';
 
 /** Bỏ khỏi bản nháp các trường đã lưu xong, trừ khi người dùng đã đổi tiếp sang giá trị khác. */
 function settle(draft: Partial<FamilySettings>, saved: Partial<FamilySettings>): Partial<FamilySettings> {
@@ -16,15 +16,17 @@ function settle(draft: Partial<FamilySettings>, saved: Partial<FamilySettings>):
 
 /**
  * Sửa cài đặt chung của gia đình: hiện giá trị mới ngay, lưu lên máy chủ ở nền,
- * lỗi thì trả về giá trị cũ và báo lỗi.
+ * lỗi thì trả về giá trị cũ và báo lỗi. Giọng mới đang chờ bố mẹ đồng ý thì hiện như đã chọn (`proposal`).
  */
 export function useFamilySettingsEditor(): {
   value: FamilySettings;
   update: (patch: Partial<FamilySettings>) => void;
   error: string | null;
+  proposal: VoiceProposal | null;
 } {
   const saved = useFamilySettings();
-  const { refresh } = useSession();
+  const { refresh, family } = useSession();
+  const proposal = family?.voice_proposal ?? null;
   const [draft, setDraft] = useState<Partial<FamilySettings>>({});
   const [error, setError] = useState<string | null>(null);
 
@@ -37,5 +39,5 @@ export function useFamilySettingsEditor(): {
       .finally(() => setDraft((d) => settle(d, patch)));
   };
 
-  return { value: { ...saved, ...draft }, update, error };
+  return { value: { ...saved, ...proposal?.changes, ...draft }, update, error, proposal };
 }

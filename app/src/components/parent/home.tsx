@@ -17,6 +17,7 @@ import { clock } from '@/lib/format';
 import { lastReplyStore, spokenReply } from '@/lib/last-reply';
 import { medicationStore } from '@/lib/medications';
 import { noteStore } from '@/lib/notes';
+import { useSession } from '@/lib/session';
 import { say, speak, type SpokenVoice } from '@/lib/speak';
 import { replyUtterance } from '@/lib/utterances';
 
@@ -26,7 +27,7 @@ let greeted = false;
 // Lịch hẹn còn hiện trên màn hình chính tới 2 giờ sau giờ hẹn.
 const APPOINTMENT_GRACE_MS = 2 * 60 * 60 * 1000;
 
-export type ParentPlace = 'info' | 'appointments' | 'medications' | 'notes' | 'call';
+export type ParentPlace = 'info' | 'appointments' | 'medications' | 'notes' | 'call' | 'voice';
 
 /**
  * Màn hình chính: việc chính là hỏi bằng giọng nói (Hỏi Con trả lời ngay, kể cả lúc con bận).
@@ -44,6 +45,8 @@ export function ParentHome({
   onOpen: (place: ParentPlace) => void;
 }) {
   const t = useTitles();
+  const { family } = useSession();
+  const proposal = family?.voice_proposal ?? null;
   const lastReply = useStore(lastReplyStore);
   const meds = useStore(medicationStore);
   const notes = useStore(noteStore);
@@ -108,6 +111,18 @@ export function ParentHome({
       </View>
 
       <View style={styles.buttons}>
+        {proposal && (
+          // Con muốn đổi giọng đọc: hỏi bố mẹ ngay trên màn hình chính, bấm vào là nghe thử và đồng ý.
+          <BigButton
+            label={`${proposal.proposed_by_name} muốn đổi giọng đọc`}
+            sub="Bấm để nghe thử"
+            icon="voice"
+            tone="coral"
+            height={Touch.parent + 8}
+            fontSize={22}
+            onPress={() => onOpen('voice')}
+          />
+        )}
         <BigButton label={`Hỏi ${t.child}`} icon="mic" height={Touch.parentMain} fontSize={34} onPress={onAsk} />
         <View style={styles.row}>
           <BigButton label="Chụp ảnh" icon="camera" tone="soft" height={64} fontSize={21} style={styles.flex} onPress={onCamera} />

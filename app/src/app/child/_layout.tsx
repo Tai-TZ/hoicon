@@ -5,10 +5,12 @@ import { Colors, Fonts, FontSize } from '@/constants/theme';
 import { useNotificationReceived, useNotificationTaps, usePushRegistration } from '@/hooks/use-notifications';
 import { syncCheckins } from '@/lib/checkins';
 import { loadSentReplies } from '@/lib/sent-replies';
+import { useSession } from '@/lib/session';
 
 /** Máy con: năm thẻ chính, và các màn hình chi tiết mở chồng lên (có nút quay lại của hệ thống). */
 export default function ChildLayout() {
   const router = useRouter();
+  const { refresh } = useSession();
 
   useEffect(() => {
     loadSentReplies();
@@ -32,6 +34,9 @@ export default function ChildLayout() {
       router.navigate('/child/medicine');
     } else if (data.type === 'review') {
       router.navigate('/child/family');
+    } else if (data.type === 'voice_answer') {
+      refresh().catch(() => undefined);
+      router.push('/child/settings');
     } else if (data.type === 'digest') {
       router.push({ pathname: '/child/digest', params: { day: data.day } });
     }
@@ -40,6 +45,8 @@ export default function ChildLayout() {
   // Đang mở app mà bố mẹ vừa trả lời hỏi thăm (hoặc quá giờ chưa trả lời): cập nhật tình trạng ngay.
   useNotificationReceived((data) => {
     if (data.type === 'checkin') syncCheckins().catch(() => undefined);
+    // Bố mẹ vừa trả lời đề xuất giọng: bỏ dòng "Đang chờ" và hiện giọng đang dùng.
+    if (data.type === 'voice_answer') refresh().catch(() => undefined);
   });
 
   return (
