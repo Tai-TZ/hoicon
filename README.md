@@ -68,7 +68,7 @@ Lời cảnh báo bố mẹ tin nhất không phải của ngân hàng, mà là 
 
 Mỗi câu hỏi đi theo thứ tự: **lớp an toàn** (lừa đảo rõ, số đã bị báo, cấp cứu) → **thông tin gia đình** (danh bạ, hồ sơ, lịch hẹn) → **lời con dặn** → **trợ lý** → **chuyển cho con**. Mặc định (`ANALYZER=rules`) mọi bước chạy trong server, không gửi ảnh hay tin nhắn của gia đình cho dịch vụ AI nào:
 
-- **Sáu dấu hiệu lừa đảo và 13 kịch bản** đang phổ biến ở Việt Nam (giả công an, người thân cấp cứu, người nhà "vừa đổi số", điện lực, ngân hàng xin OTP, VNeID qua link, bảo hiểm xã hội, trúng thưởng…), lấy từ cảnh báo của Bộ Công an và Hiệp hội An ninh mạng Quốc gia. Nhận được cả khi gõ không dấu.
+- **Bảy dấu hiệu lừa đảo (thêm "xưng người quen, số lạ" so với danh bạ gia đình) và 13 kịch bản** đang phổ biến ở Việt Nam (giả công an, người thân cấp cứu, người nhà "vừa đổi số", điện lực, ngân hàng xin OTP, VNeID qua link, bảo hiểm xã hội, trúng thưởng…), lấy từ cảnh báo của Bộ Công an và Hiệp hội An ninh mạng Quốc gia. Nhận được cả khi gõ không dấu.
 - **Kho cộng đồng**: số điện thoại, đường link, số tài khoản đã bị gia đình khác báo thì tin chứa chúng tự động là Đỏ.
 - **Không bao giờ nói "an toàn" cho thứ không hiểu**: ảnh (bộ luật không đọc được chữ trong ảnh) và câu hỏi chưa trả lời được thì chuyển cho người con xem và trả lời.
 
