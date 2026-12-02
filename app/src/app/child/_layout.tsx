@@ -27,6 +27,8 @@ export default function ChildLayout() {
     } else if (data.type === 'checkin') {
       router.navigate('/child');
       syncCheckins().catch(() => undefined);
+    } else if (data.type === 'dose') {
+      router.navigate('/child/medicine');
     } else if (data.type === 'digest') {
       router.push({ pathname: '/child/digest', params: { day: data.day } });
     }

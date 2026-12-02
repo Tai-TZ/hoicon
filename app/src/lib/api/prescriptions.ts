@@ -1,5 +1,5 @@
 import { request } from '@/lib/api/client';
-import type { ConfirmResult, Medication, Prescription, PrescriptionInput } from '@/types/api';
+import type { ConfirmResult, DosesToday, Medication, Prescription, PrescriptionInput } from '@/types/api';
 
 /** Mặc định máy chủ trả đơn đang chờ xác nhận và đơn đang dùng. */
 export async function listPrescriptions(status?: Prescription['status']): Promise<Prescription[]> {
@@ -32,4 +32,14 @@ export function confirmPrescription(id: string, answers: Record<string, 'Đúng'
 export async function listMedications(): Promise<Medication[]> {
   const data = await request<{ items: Medication[] }>('/medications');
   return data.items;
+}
+
+/** Bố mẹ bấm "Đã uống" cho một giờ uống (giờ Việt Nam). `day` mặc định hôm nay; được ghi cho hôm qua. */
+export function takeDose(time: string, day?: string): Promise<void> {
+  return request<void>('/doses', { method: 'POST', body: day ? { time, day } : { time } });
+}
+
+/** Các giờ uống hôm nay và trạng thái từng giờ. */
+export function dosesToday(): Promise<DosesToday> {
+  return request<DosesToday>('/doses/today');
 }

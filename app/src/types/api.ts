@@ -32,6 +32,9 @@ export interface FamilySettings {
   checkin_enabled: boolean;
   checkin_time: string;
   checkin_deadline: string;
+  /** Xác nhận uống thuốc: quá giờ uống `dose_grace_minutes` phút chưa bấm "Đã uống" thì ghi bỏ lỡ; hai lần liền thì báo con. */
+  dose_check_enabled: boolean;
+  dose_grace_minutes: number;
 }
 
 /** Cài đặt riêng của từng người: giờ yên lặng (giờ Việt Nam, cả hai cùng có hoặc cùng null). */
@@ -289,6 +292,8 @@ export interface Digest {
   waiting: number;
   red_alerts: number;
   checkins: { member_id: string; name: string; status: CheckinStatus }[];
+  doses_taken: number;
+  doses_missed: number;
   tomorrow: { title: string; starts_at: string }[];
   text: string;
 }
@@ -315,6 +320,21 @@ export interface ScheduleItem {
   drug: string;
   dose: string;
   times: string[];
+}
+
+/** Trạng thái một giờ uống hôm nay. due: tới giờ, chưa bấm; missed: quá hạn chờ mà chưa bấm. */
+export type DoseStatus = 'taken' | 'missed' | 'due' | 'upcoming';
+
+export interface DoseSlot {
+  time: string;
+  drugs: string[];
+  status: DoseStatus;
+  recorded_at: string | null;
+}
+
+export interface DosesToday {
+  day: string;
+  slots: DoseSlot[];
 }
 
 export interface Medication {
@@ -390,6 +410,8 @@ export type PushData =
   | { type: 'escalation'; event_id: string }
   | { type: 'reply'; reply_id: number; event_id: string | null }
   | { type: 'medication'; time: string }
+  /** Bố mẹ chưa bấm "Đã uống" hai lần liền (gửi cho người con). */
+  | { type: 'dose'; day: string; time: string }
   | { type: 'appointment'; id: string }
   | { type: 'checkin'; member_id: string; status: CheckinStatus; day: string }
   | { type: 'digest'; day: string }

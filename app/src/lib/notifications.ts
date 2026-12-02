@@ -18,6 +18,9 @@ const DEFAULT_CHANNEL = 'default';
 const MEDICATION_PREFIX = 'med-';
 const APPOINTMENT_PREFIX = 'appt-';
 const CHECKIN_ID = 'checkin-daily';
+/** Nút "Đã uống" trên lời nhắc thuốc. Tên nhóm không được có dấu ":" hay "-". */
+const MEDICATION_CATEGORY = 'medication';
+export const TAKEN_ACTION = 'taken';
 /**
  * iOS chỉ giữ 64 lời nhắc đã hẹn cho mỗi app. Chia ngân sách: hỏi thăm buổi sáng 1, thuốc (lặp hằng ngày,
  * mỗi giờ uống một lời nhắc) tối đa 24; lịch hẹn dùng phần còn lại, gần nhất trước; chừa vài chỗ trống cho an toàn.
@@ -39,6 +42,8 @@ export function pushDataOf(raw: Record<string, unknown> | undefined): PushData |
       return { type: 'reply', reply_id: Number(raw.reply_id) || 0, event_id: eventId };
     case 'medication':
       return typeof raw.time === 'string' ? { type: 'medication', time: raw.time } : null;
+    case 'dose':
+      return typeof raw.day === 'string' && typeof raw.time === 'string' ? { type: 'dose', day: raw.day, time: raw.time } : null;
     case 'appointment':
       return typeof raw.id === 'string' ? { type: 'appointment', id: raw.id } : null;
     case 'checkin': {
@@ -72,6 +77,10 @@ export function configureNotifications(): void {
       return { shouldShowBanner: !quiet, shouldShowList: !quiet, shouldPlaySound: !quiet, shouldSetBadge: false };
     },
   });
+  // Lời nhắc thuốc có nút "Đã uống": bấm thì mở app và ghi ngay, không phải tìm màn hình thuốc.
+  Notifications.setNotificationCategoryAsync(MEDICATION_CATEGORY, [
+    { identifier: TAKEN_ACTION, buttonTitle: 'Đã uống', options: { opensAppToForeground: true } },
+  ]).catch(() => undefined);
   if (Platform.OS !== 'android') return;
   // Trên Android 13 trở lên, phải có kênh trước thì máy mới hỏi quyền thông báo.
   const channels: [string, Notifications.NotificationChannelInput][] = [
@@ -209,6 +218,7 @@ export async function scheduleReminders(
         title: `Đến giờ uống thuốc rồi ${t.parent} ơi`,
         body: list.map((m) => [m.drug, m.dose].filter(Boolean).join(' ')).join(', '),
         data: { type: 'medication', time },
+        categoryIdentifier: MEDICATION_CATEGORY,
         sound: 'default',
       },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute, channelId: MEDICATION_CHANNEL },

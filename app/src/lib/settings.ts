@@ -12,6 +12,8 @@ export const DEFAULT_FAMILY_SETTINGS: FamilySettings = {
   checkin_enabled: true,
   checkin_time: '09:00',
   checkin_deadline: '12:00',
+  dose_check_enabled: true,
+  dose_grace_minutes: 120,
 };
 
 /** Cỡ chữ trên máy bố mẹ. */

@@ -26,6 +26,29 @@ export function useNotificationTaps(onTap: (data: PushData) => void): void {
   }, []);
 }
 
+/**
+ * Gọi `onAction` khi người dùng bấm nút `actionId` ngay trên thông báo (ví dụ "Đã uống"), kể cả khi nút đó
+ * mở app từ lúc app đang tắt. `firedAt` là lúc thông báo hiện (ms), để biết lời nhắc thuộc ngày nào.
+ */
+export function useNotificationAction(actionId: string, onAction: (data: PushData, firedAt: number) => void): void {
+  const handler = useRef(onAction);
+  useEffect(() => {
+    handler.current = onAction;
+  });
+
+  useEffect(() => {
+    const handle = (response: Notifications.NotificationResponse | null) => {
+      if (!response || response.actionIdentifier !== actionId) return;
+      Notifications.clearLastNotificationResponse();
+      const data = pushDataOf(response.notification.request.content.data);
+      if (data) handler.current(data, response.notification.date);
+    };
+    handle(Notifications.getLastNotificationResponse());
+    const subscription = Notifications.addNotificationResponseReceivedListener(handle);
+    return () => subscription.remove();
+  }, [actionId]);
+}
+
 /** Gọi `onReceive` khi có thông báo tới trong lúc app đang mở. */
 export function useNotificationReceived(onReceive: (data: PushData) => void): void {
   const handler = useRef(onReceive);

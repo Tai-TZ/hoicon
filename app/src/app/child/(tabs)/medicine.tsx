@@ -8,15 +8,17 @@ import { LoadingDots } from '@/components/loading';
 import { Card, Chip, Icon, SmallButton, Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useTitles } from '@/hooks/use-titles';
-import { errorMessage, listPrescriptions } from '@/lib/api';
-import { shortDate } from '@/lib/format';
-import type { Prescription } from '@/types/api';
+import { dosesToday, errorMessage, listPrescriptions } from '@/lib/api';
+import { clock, shortDate } from '@/lib/format';
+import type { Titles } from '@/lib/honorific';
+import type { DoseSlot, Prescription } from '@/types/api';
 
 /** Thẻ "Tủ thuốc": các đơn thuốc của bố mẹ. Đơn Hỏi Con đọc từ ảnh cần con kiểm tra trước khi máy nhắc. */
 export default function MedicineTab() {
   const router = useRouter();
   const t = useTitles();
   const [list, setList] = useState<Prescription[] | null>(null);
+  const [today, setToday] = useState<DoseSlot[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -29,6 +31,10 @@ export default function MedicineTab() {
     } catch (e) {
       setError(errorMessage(e, 'Chưa tải được tủ thuốc.'));
     }
+    // Trạng thái hôm nay là phần thêm: tải lỗi thì thôi, không che tủ thuốc.
+    dosesToday()
+      .then((result) => setToday(result.slots))
+      .catch(() => undefined);
   }, []);
 
   useFocusEffect(
@@ -58,6 +64,7 @@ export default function MedicineTab() {
           {error}
         </Txt>
       )}
+      {today.length > 0 && <TodayCard slots={today} t={t} />}
       {list === null && !error && <LoadingDots />}
       {list?.length === 0 && (
         <EmptyState
@@ -76,6 +83,54 @@ export default function MedicineTab() {
         />
       ))}
     </Page>
+  );
+}
+
+function doseChip(slot: DoseSlot) {
+  switch (slot.status) {
+    case 'taken':
+      return (
+        <Chip
+          label={slot.recorded_at ? `Đã uống lúc ${clock(slot.recorded_at)}` : 'Đã uống'}
+          icon="checkCircle"
+          color={Colors.safeText}
+          bg={Colors.safeSoft}
+          border={Colors.safe}
+        />
+      );
+    case 'missed':
+      return <Chip label="Chưa bấm “Đã uống”" icon="warning" color={Colors.warnText} border={Colors.warn} />;
+    case 'due':
+      return <Chip label="Tới giờ, chưa bấm" icon="clock" />;
+    default:
+      return <Chip label="Chưa tới giờ" color={Colors.textMuted} />;
+  }
+}
+
+/** Hôm nay bố mẹ đã bấm "Đã uống" cho những giờ nào. */
+function TodayCard({ slots, t }: { slots: DoseSlot[]; t: Titles }) {
+  return (
+    <Card>
+      <Txt size={FontSize.sub} weight="bold">
+        Hôm nay
+      </Txt>
+      {slots.map((slot) => (
+        <View key={slot.time} style={styles.doseRow}>
+          <Txt size={FontSize.sub} weight="bold" style={styles.doseTime}>
+            {slot.time}
+          </Txt>
+          <View style={styles.doseInfo}>
+            {doseChip(slot)}
+            <Txt size={FontSize.small} color={Colors.textMuted}>
+              {slot.drugs.join(', ')}
+            </Txt>
+          </View>
+        </View>
+      ))}
+      <Txt size={FontSize.small} color={Colors.textMuted}>
+        Hỏi Con chỉ biết {t.parent} đã bấm nút hay chưa, không biết chắc {t.parent} đã uống thật.
+      </Txt>
+    </Card>
   );
 }
 
@@ -117,4 +172,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   flex: { flex: 1 },
+  doseInfo: { flex: 1, gap: Spacing.half, alignItems: 'flex-start' },
+  doseRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
+  doseTime: { minWidth: 56 },
 });

@@ -7,15 +7,18 @@ import { TextScaleProvider } from '@/components/ui';
 import { Colors } from '@/constants/theme';
 import { useFamilySettings } from '@/hooks/use-family-settings';
 import { useMorningCheckin } from '@/hooks/use-morning-checkin';
-import { useNotificationReceived, useNotificationTaps, usePushRegistration } from '@/hooks/use-notifications';
+import { useNotificationAction, useNotificationReceived, useNotificationTaps, usePushRegistration } from '@/hooks/use-notifications';
 import { useTitles } from '@/hooks/use-titles';
+import { takeDose } from '@/lib/api';
 import { loadFamilyInfo, syncContacts, syncProfile } from '@/lib/family-info';
 import { medicationStore } from '@/lib/medications';
 import { syncNotes } from '@/lib/notes';
+import { TAKEN_ACTION } from '@/lib/notifications';
 import { configureCheckinReminder, refreshReminders } from '@/lib/reminders';
 import { checkRepliesNow } from '@/lib/reply-feed';
 import { useSession } from '@/lib/session';
 import { configureSpeech, prepareAudio } from '@/lib/speak';
+import { vietnamNow } from '@/lib/vn-time';
 
 /**
  * Máy bố mẹ: thẻ "con vừa trả lời" nổi trên mọi màn hình; giọng đọc, tốc độ và cỡ chữ theo cài đặt
@@ -61,6 +64,15 @@ export default function ParentLayout() {
 
   useNotificationReceived((data) => {
     if (data.type === 'reply') checkRepliesNow();
+  });
+
+  // Bấm "Đã uống" ngay trên lời nhắc: ghi lại rồi mở "Thuốc hôm nay" để bố mẹ thấy đã ghi
+  // (mất mạng thì màn hình đó vẫn còn nút "Đã uống" để bấm lại).
+  useNotificationAction(TAKEN_ACTION, (data, firedAt) => {
+    if (data.type !== 'medication') return;
+    takeDose(data.time, vietnamNow(firedAt).day)
+      .catch(() => undefined)
+      .finally(() => router.navigate('/parent/medications'));
   });
 
   useNotificationTaps((data) => {

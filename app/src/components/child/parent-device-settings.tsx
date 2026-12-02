@@ -102,6 +102,12 @@ export function ParentDeviceSettings({ t }: { t: Titles }) {
 
       <View style={styles.divider} />
       <SwitchRow
+        label="Xác nhận uống thuốc"
+        hint={`Lời nhắc thuốc trên máy ${t.parent} có nút “Đã uống”. Quá giờ uống 2 tiếng mà ${t.parent} chưa bấm, hai lần liền, thì Hỏi Con báo bạn. Bắt đầu tính từ lần đầu ${t.parent} bấm nút.`}
+        value={value.dose_check_enabled}
+        onChange={(on) => update({ dose_check_enabled: on })}
+      />
+      <SwitchRow
         label={`Chuyển câu Hỏi Con chưa trả lời được cho ${t.child}`}
         hint="Bật: câu đó hiện ở thẻ Cảnh báo để bạn trả lời, và lưu được thành lời dặn cho lần sau. Tắt: câu đó không gửi cho bạn."
         value={value.forward_unanswered}

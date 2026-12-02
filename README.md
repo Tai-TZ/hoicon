@@ -49,6 +49,7 @@ Lời cảnh báo bố mẹ tin nhất không phải của ngân hàng, mà là 
 - **Biết chắc con đã nhận**: máy bố mẹ chỉ nói "đã báo con" khi thông báo thật sự tới máy con, hiện "Con đã xem lúc …" khi con mở; báo không được thì khuyên gọi điện. Con chưa mở sau 10 phút thì nhắc lại.
 - **Kho lừa đảo**: lịch sử tin lừa đảo của gia đình; các chiêu hay gặp; tra một số điện thoại, đường link, số tài khoản xem đã bị bao nhiêu gia đình báo. Con có thể gửi tin lừa đảo lên kho chung để nhà khác được cảnh báo.
 - **Tủ thuốc**: đơn thuốc đọc từ ảnh (chờ xác nhận) hoặc con nhập tay; thuốc đã xác nhận được nhắc theo giờ trên máy bố mẹ.
+- **Xác nhận uống thuốc**: lời nhắc có nút "Đã uống" (bấm ngay trên thông báo hoặc trong "Thuốc hôm nay"). Quá giờ uống 2 tiếng chưa bấm, hai lần liền, thì báo con; bản tin buổi tối có số lần đã bấm. Chỉ bắt đầu tính từ lần đầu bố mẹ bấm, để máy còn bản app cũ không làm con bị báo nhầm.
 - **Cấp cứu**: câu có dấu hiệu đột quỵ, đau ngực, ngã không dậy được luôn là Đỏ, khuyên gọi 115 và báo con.
 
 ### Thiết kế cho người lớn tuổi
@@ -115,7 +116,7 @@ flowchart LR
 
 | Bộ thử | Kết quả |
 |---|---|
-| Test tự động backend | 243 test, chạy trên cả SQLite và Postgres thật; không gọi dịch vụ ngoài nào |
+| Test tự động backend | 250 test, chạy trên cả SQLite và Postgres thật; không gọi dịch vụ ngoài nào |
 | 44 câu hỏi mẫu của bản thi, qua bộ luật (không AI); chạy tự động trong test (`tests/fixtures/sample_questions.csv`) | 37/44 đúng mức; **0 câu bị hạ thấp rủi ro, 0 câu báo Đỏ nhầm**; 7 câu Vàng thừa (câu hỏi đời thường được chuyển cho con trả lời) |
 | Bản thi với Claude Sonnet và Haiku | 44/44 câu và 14/14 ảnh mẫu đúng mức |
 | Docker Compose (Postgres + API) | Migration, tạo gia đình, ghép máy, hỏi, cảnh báo chạy đầu cuối |
@@ -258,7 +259,7 @@ Mọi đường dẫn bắt đầu bằng `/api/v1` (trừ `/health`). Trừ t�
 | Câu đã hỏi | `GET /events` (phân trang), `GET /events/{id}`, `GET /events/{id}/image`, `POST /events/{id}/seen`, `/feedback`, `/report` |
 | Con trả lời | `POST /replies` (chữ và/hoặc lời nhắn thoại, `save_as_note`), `GET /replies?after=`, `GET /replies/{id}/audio` |
 | Chăm từ xa | `POST`/`GET /checkins` (hỏi thăm mỗi sáng), `GET /digest` (bản tin), `POST /events/{id}/helpful` (câu trả lời có giúp không) |
-| Tủ thuốc | `GET`/`POST /prescriptions`, `PUT`/`DELETE /prescriptions/{id}`, `POST /prescriptions/{id}/confirm`, `GET /medications` |
+| Tủ thuốc | `GET`/`POST /prescriptions`, `PUT`/`DELETE /prescriptions/{id}`, `POST /prescriptions/{id}/confirm`, `GET /medications`, `POST /doses` (đã uống), `GET /doses/today`, `GET /doses` |
 | Kho lừa đảo | `GET /scams/patterns`, `GET /scams/check?value=` |
 | Giọng | `GET /voices` (giọng có sẵn và giọng của từng người con), `POST /tts` (câu tuỳ ý: giọng chung; `source` + `voice: child`: giọng con theo luật; `natural_voice`: nghe thử), `GET /tts/{id}`, `GET`/`POST`/`DELETE /voice/profile`, `GET /voice/script`, `POST /voice/preview` |
 | Khác | `POST /telegram/link`, `GET /health`, `GET /health/ready` |
