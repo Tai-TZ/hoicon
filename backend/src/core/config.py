@@ -108,6 +108,9 @@ class Settings(BaseSettings):
     telegram_bot_token: str = ""
     telegram_bot_username: str = ""
 
+    # Email liên hệ ghi trên trang chính sách công khai /privacy (Google Play yêu cầu). Trống thì trang không có mục liên hệ.
+    privacy_contact_email: str = ""
+
     @model_validator(mode="after")
     def _check(self) -> "Settings":
         if self.app_env == "production" and (self.secret_key == DEV_SECRET_KEY or len(self.secret_key) < 32):

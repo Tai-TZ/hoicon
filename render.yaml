@@ -38,6 +38,9 @@ services:
         sync: false
       - key: TELEGRAM_BOT_USERNAME
         sync: false
+      # Email liên hệ hiện trên trang chính sách công khai https://<tên-dịch-vụ>.onrender.com/privacy (Google Play cần).
+      - key: PRIVACY_CONTACT_EMAIL
+        sync: false
 
 databases:
   - name: hoicon-db

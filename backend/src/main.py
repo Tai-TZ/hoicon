@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from src.api.router import api_router
 from src.api.routes.health import router as health_router
+from src.api.routes.pages import router as pages_router
 from src.container import Container, build_container
 from src.core.config import Settings, get_settings
 from src.core.errors import install_error_handlers
@@ -68,6 +69,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     )
 
     app.include_router(health_router)
+    app.include_router(pages_router)
     app.include_router(api_router, prefix="/api/v1")
     return app
 

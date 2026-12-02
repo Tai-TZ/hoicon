@@ -1,5 +1,5 @@
 # Lệnh chung cho cả app và backend. Chạy từ thư mục gốc.
-.PHONY: help install backend backend-docker app check test test-postgres ios-sim ios-device health
+.PHONY: help install backend backend-docker app check test test-postgres ios-sim ios-device health policy
 
 help:
 	@echo "make install     Cài thư viện cho backend và app"
@@ -11,6 +11,7 @@ help:
 	@echo "make ios-sim     Build và mở app trên simulator"
 	@echo "make ios-device  Build bản Release lên iPhone đang cắm vào Mac"
 	@echo "make health      Gọi /health của backend local"
+	@echo "make policy      Chép chính sách bảo mật của app sang máy chủ (trang /privacy)"
 
 install:
 	$(MAKE) -C backend install
@@ -24,6 +25,10 @@ backend-docker:
 
 app:
 	cd app && npx expo start
+
+# Chính sách bảo mật: app là bản gốc, máy chủ giữ một bản giống hệt để phục vụ trang /privacy (image Docker chỉ có backend/).
+policy:
+	cp app/src/constants/privacy-policy.json backend/src/legal/privacy-policy.json
 
 check:
 	$(MAKE) -C backend check
