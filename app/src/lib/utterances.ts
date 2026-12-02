@@ -1,6 +1,8 @@
 import { noteAudioSource, replyAudioSource } from '@/lib/api';
 import type { Titles } from '@/lib/honorific';
+import { clock, spokenTime } from '@/lib/format';
 import { spokenReply } from '@/lib/last-reply';
+import { quietUntil } from '@/lib/ladder';
 import type { Utterance } from '@/lib/speak';
 import type { AskEvent, FamilySettings, Note, Reply } from '@/types/api';
 
@@ -9,6 +11,8 @@ function spokenEvent(event: AskEvent, t: Titles): string {
   const parts = [event.risk === 'red' ? `${t.Parent} ơi, nguy hiểm. ${event.title}` : event.title];
   if (event.actions.length) parts.push(`${t.Parent} nhớ: ${event.actions.join('. ')}`);
   parts.push(event.answer);
+  const quiet = quietUntil(event);
+  if (quiet) parts.push(`${t.Child} đang trong giờ nghỉ, Hỏi Con sẽ báo lúc ${spokenTime(clock(quiet))}`);
   if (event.alert_status === 'delivered' || event.alert_status === 'seen') parts.push(`${t.Child} đã được báo`);
   if (event.alert_status === 'failed') parts.push(`Chưa báo được cho ${t.child}, ${t.parent} gọi ${t.child} nhé`);
   return parts.join('. ');

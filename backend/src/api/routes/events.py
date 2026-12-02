@@ -18,7 +18,7 @@ from src.schemas.event import (
     ReportOut,
     ReportRequest,
 )
-from src.services import asking, scams
+from src.services import asking, progress, scams
 from src.services import events as event_queries
 from src.services.families import Auth, family_members
 
@@ -29,6 +29,12 @@ NOT_FOUND = "Không tìm thấy câu hỏi này."
 
 async def _names(session, family_id: str) -> dict[str, str]:
     return {m.id: m.display_name for m in await family_members(session, family_id)}
+
+
+async def _one(session, auth: Auth, event: Event, container) -> EventOut:
+    """Một câu, kèm thang chuyển tiếp (đang chờ ai) cho màn hình kết quả."""
+    found = await progress.for_event(session, event, utcnow(), container.settings.escalate_after_minutes)
+    return EventOut.of(event, await _names(session, auth.family.id), found)
 
 
 async def _event(session, auth: Auth, event_id: str) -> Event:
@@ -56,7 +62,7 @@ async def ask(body: AskRequest, auth: AuthDep, session: SessionDep, container: C
     )
     if alerting:
         container.dispatcher.wake()
-    return EventOut.of(event, await _names(session, auth.family.id))
+    return await _one(session, auth, event, container)
 
 
 @router.get("/events", response_model=EventsPage)
@@ -75,8 +81,8 @@ async def list_events(
 
 
 @router.get("/events/{event_id}", response_model=EventOut)
-async def get_event(event_id: str, auth: AuthDep, session: SessionDep) -> EventOut:
-    return EventOut.of(await _event(session, auth, event_id), await _names(session, auth.family.id))
+async def get_event(event_id: str, auth: AuthDep, session: SessionDep, container: ContainerDep) -> EventOut:
+    return await _one(session, auth, await _event(session, auth, event_id), container)
 
 
 @router.get("/events/{event_id}/image")
@@ -91,24 +97,26 @@ async def event_image(event_id: str, auth: AuthDep, session: SessionDep, contain
 
 
 @router.post("/events/{event_id}/seen", response_model=EventOut)
-async def mark_seen(event_id: str, auth: ChildDep, session: SessionDep) -> EventOut:
+async def mark_seen(event_id: str, auth: ChildDep, session: SessionDep, container: ContainerDep) -> EventOut:
     """Người con đã mở cảnh báo: máy bố mẹ hiện "Con đã xem"."""
     event = await _event(session, auth, event_id)
     if event.seen_at is None:
         event.seen_at = utcnow()
         event.seen_by = auth.member.id
         await session.commit()
-    return EventOut.of(event, await _names(session, auth.family.id))
+    return await _one(session, auth, event, container)
 
 
 @router.post("/events/{event_id}/helpful", response_model=EventOut)
-async def helpful(event_id: str, body: HelpfulRequest, auth: AuthDep, session: SessionDep) -> EventOut:
+async def helpful(
+    event_id: str, body: HelpfulRequest, auth: AuthDep, session: SessionDep, container: ContainerDep
+) -> EventOut:
     """Bố mẹ bấm "Câu trả lời có giúp không?". Số liệu dùng để đo giá trị khi dùng thử."""
     event = await _event(session, auth, event_id)
     event.helpful = body.helpful
     event.helpful_at = utcnow()
     await session.commit()
-    return EventOut.of(event, await _names(session, auth.family.id))
+    return await _one(session, auth, event, container)
 
 
 @router.post("/events/{event_id}/feedback", response_model=EventOut)

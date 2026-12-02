@@ -7,13 +7,14 @@ import type { AskEvent } from '@/types/api';
 const POLL_MS = 5000;
 
 /**
- * Theo dõi trạng thái báo con của một kết quả Đỏ hoặc cần con xem: hỏi máy chủ vài giây một lần
- * cho tới khi con đã mở xem. Kết quả khác không cần theo dõi.
+ * Theo dõi thang chuyển tiếp của một kết quả Đỏ hoặc cần con xem: hỏi máy chủ vài giây một lần
+ * cho tới khi con đã trả lời (máy chủ cũ chưa có thang: tới khi con đã mở xem). Kết quả khác không cần theo dõi.
  */
 export function useLiveEvent(initial: AskEvent): AskEvent {
   const [event, setEvent] = useState(initial);
   const needsChild = event.risk === 'red' || event.needs_review;
-  const watching = needsChild && event.alert_status !== 'seen' && event.alert_status !== 'none';
+  const done = event.progress ? !!event.progress.replied_at : event.alert_status === 'seen';
+  const watching = needsChild && event.alert_status !== 'none' && !done;
 
   useEffect(() => {
     if (!watching) return;

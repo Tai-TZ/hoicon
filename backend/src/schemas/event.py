@@ -7,6 +7,7 @@ from src.db.models import Event
 from src.schemas.common import Id
 from src.schemas.prescription import PrescriptionOut
 from src.services.events import alert_status
+from src.services.progress import Progress
 
 
 class AskRequest(BaseModel):
@@ -20,6 +21,32 @@ class AskRequest(BaseModel):
 class CallOut(BaseModel):
     name: str
     phone: str
+
+
+class ChildStepOut(BaseModel):
+    name: str
+    status: Literal["sending", "quiet", "sent", "failed"]
+    at: datetime | None = Field(description="quiet: lúc sẽ báo (hết giờ yên tĩnh); sent: lúc đã gửi tới máy")
+
+
+class ProgressOut(BaseModel):
+    """Thang chuyển tiếp: câu hỏi đang chờ ai. Chỉ có khi lấy một câu (không có trong danh sách)."""
+
+    children: list[ChildStepOut]
+    remind_at: datetime | None = Field(description="Đỏ chưa ai xem: lúc Hỏi Con sẽ nhắc lại các con")
+    reminded_at: datetime | None
+    replied_by: str | None
+    replied_at: datetime | None
+
+    @classmethod
+    def of(cls, progress: Progress) -> "ProgressOut":
+        return cls(
+            children=[ChildStepOut(name=c.name, status=c.status, at=c.at) for c in progress.children],
+            remind_at=progress.remind_at,
+            reminded_at=progress.reminded_at,
+            replied_by=progress.replied_by,
+            replied_at=progress.replied_at,
+        )
 
 
 class EventOut(BaseModel):
@@ -48,9 +75,10 @@ class EventOut(BaseModel):
     reported: bool
     helpful: bool | None
     call: CallOut | None = Field(description="Người nên gọi theo câu trả lời (từ danh bạ gia đình)")
+    progress: ProgressOut | None = None
 
     @classmethod
-    def of(cls, event: Event, names: dict[str, str]) -> "EventOut":
+    def of(cls, event: Event, names: dict[str, str], progress: Progress | None = None) -> "EventOut":
         return cls(
             id=event.id,
             kind=event.kind,
@@ -77,6 +105,7 @@ class EventOut(BaseModel):
             reported=event.reported_at is not None,
             helpful=event.helpful,
             call=CallOut(name=event.call_name or "", phone=event.call_phone) if event.call_phone else None,
+            progress=ProgressOut.of(progress) if progress else None,
         )
 
 

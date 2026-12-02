@@ -93,6 +93,16 @@ export function ResultView({
     }
   }, [event.alert_status, t.child, t.Parent]);
 
+  // Con vừa trả lời trong lúc bố mẹ đang xem: rung nhẹ (lời nhắn tới như thường, có đọc to).
+  const replied = !!event.progress?.replied_at;
+  const wasReplied = useRef(replied);
+  useEffect(() => {
+    if (replied && !wasReplied.current) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+    }
+    wasReplied.current = replied;
+  }, [replied]);
+
   return (
     <View style={styles.root}>
       <ScrollWithHint>

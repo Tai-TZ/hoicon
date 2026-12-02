@@ -141,6 +141,24 @@ export interface AskEvent {
   helpful: boolean | null;
   /** Đã chia sẻ lên kho lừa đảo của cộng đồng. */
   reported: boolean;
+  /** Thang chuyển tiếp (đang chờ ai). Chỉ có khi lấy một câu; null khi Hỏi Con đã tự trả lời. */
+  progress?: EventProgress | null;
+}
+
+/** Từng người con: đang gửi, đang nghỉ (giờ yên tĩnh, `at` là lúc sẽ báo), đã tới máy (`at` là lúc gửi), không gửi được. */
+export interface ChildStep {
+  name: string;
+  status: 'sending' | 'quiet' | 'sent' | 'failed';
+  at: string | null;
+}
+
+export interface EventProgress {
+  children: ChildStep[];
+  /** Đỏ chưa ai xem: lúc Hỏi Con sẽ nhắc lại các con. */
+  remind_at: string | null;
+  reminded_at: string | null;
+  replied_by: string | null;
+  replied_at: string | null;
 }
 
 export interface Reply {

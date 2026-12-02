@@ -41,6 +41,7 @@ Lời cảnh báo bố mẹ tin nhất không phải của ngân hàng, mà là 
 - **Thông tin gia đình con ghi một lần, Hỏi Con trả lời mãi**: hồ sơ của bố mẹ (bệnh nền, dị ứng thuốc, nhóm máu, nơi khám, địa chỉ; mã hoá vì là dữ liệu sức khoẻ), danh bạ tin cậy (bác sĩ, hàng xóm, người thân) và lịch hẹn. Bố mẹ hỏi "số bác sĩ Hùng", "mẹ dị ứng thuốc gì", "mai có lịch khám không" là có câu trả lời ngay, có nút gọi, không cần AI. Máy bố mẹ có "Thẻ thông tin" để đưa người giúp xem, và tự nhắc lịch hẹn.
 - **Lời con dặn**: con soạn sẵn câu trả lời cho những điều bố mẹ hay hỏi (thuốc uống lúc nào, số bác sĩ quen, cách gọi video), có thể thu bằng giọng thật. Bố mẹ hỏi là Hỏi Con trả lời ngay bằng lời và giọng của con.
 - **Câu nào con đã trả lời thì lần sau Hỏi Con tự trả lời**: khi trả lời một câu được chuyển tới, con bấm "Lưu lại" là câu đó thành lời dặn.
+- **Máy bố mẹ biết đang chờ ai**: câu chuyển cho con hiện thành thang từng bước: đã báo tới máy con nào (con đang trong giờ nghỉ thì ghi mấy giờ sẽ báo), Đỏ chưa ai xem thì mấy giờ Hỏi Con nhắc lại, con nào đã xem, con nào đã trả lời. Không báo được, hoặc nhắc rồi vẫn chưa ai xem, thì bảo bố mẹ gọi con; chuyện cấp cứu luôn có nút gọi 115.
 - **Gợi ý viết lời dặn**: bố mẹ hỏi một chuyện từ hai lần trong tuần mà chưa có lời dặn thì tab Lời dặn hiện gợi ý, điền sẵn câu con đã trả lời lần trước; hôm nào bố mẹ lại hỏi thì bản tin buổi tối nhắc. Không gợi ý cho câu về lừa đảo, mật khẩu, cấp cứu hay câu bị đánh giá Đỏ.
 - **Lời nhắn thoại**: con trả lời bằng giọng thật; máy bố mẹ phát to.
 - **Chọn giọng**: giọng của máy, một trong các giọng tiếng Việt có sẵn của máy chủ giọng (VieNeu có giọng ba miền), hoặc giọng của con. Con tự thu khoảng 30 giây, đồng ý, nghe thử, rồi mới bật; lời của người con nào được đọc bằng giọng người đó; luôn ghi rõ "giọng do máy tạo"; không bao giờ đọc cảnh báo hay chuyện tiền bạc.
@@ -117,7 +118,7 @@ flowchart LR
 
 | Bộ thử | Kết quả |
 |---|---|
-| Test tự động backend | 255 test, chạy trên cả SQLite và Postgres thật; không gọi dịch vụ ngoài nào |
+| Test tự động backend | 260 test, chạy trên cả SQLite và Postgres thật; không gọi dịch vụ ngoài nào |
 | 44 câu hỏi mẫu của bản thi, qua bộ luật (không AI); chạy tự động trong test (`tests/fixtures/sample_questions.csv`) | 37/44 đúng mức; **0 câu bị hạ thấp rủi ro, 0 câu báo Đỏ nhầm**; 7 câu Vàng thừa (câu hỏi đời thường được chuyển cho con trả lời) |
 | Bản thi với Claude Sonnet và Haiku | 44/44 câu và 14/14 ảnh mẫu đúng mức |
 | Docker Compose (Postgres + API) | Migration, tạo gia đình, ghép máy, hỏi, cảnh báo chạy đầu cuối |
