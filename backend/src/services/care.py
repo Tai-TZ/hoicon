@@ -3,7 +3,8 @@
 - Hỏi thăm: máy bố mẹ hỏi "Hôm nay {mẹ} thấy thế nào?" (Khoẻ / Hơi mệt / Không khoẻ). Bấm "Không khoẻ" thì báo con
   ngay; tới giờ hẹn chưa trả lời thì báo con gọi hỏi thăm. Chỉ áp dụng cho bố mẹ đã ghép máy.
 - Bản tin: mỗi tối một thông báo ngắn cho từng người con: hôm nay bố mẹ hỏi gì, Hỏi Con đã trả lời được bao nhiêu,
-  câu nào còn chờ, sáng nay khoẻ không, mai có hẹn gì. Người con nắm hết trong 30 giây.
+  câu nào còn chờ, sáng nay khoẻ không, thuốc đã bấm "Đã uống" mấy lần, mai có hẹn gì. Người con nắm hết trong 30 giây.
+- Thuốc: xem src/services/doses.py.
 """
 
 import logging
@@ -15,7 +16,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.core.clock import VIETNAM, utcnow
-from src.db.models import AlertDelivery, Appointment, Checkin, Event, Family, Member, Reply
+from src.db.models import AlertDelivery, Appointment, Checkin, DoseLog, Event, Family, Member, Reply
+from src.services import doses
 from src.services.families import family_members, members_with_devices, titles_for
 from src.services.settings import FamilySettings, MemberSettings
 from src.services.titles import Titles
@@ -100,6 +102,8 @@ class Digest:
     waiting: int = 0
     red_alerts: int = 0
     checkins: list[tuple[str, str, str]] = field(default_factory=list)  # (member_id, tên, trạng thái)
+    doses_taken: int = 0
+    doses_missed: int = 0
     tomorrow: list[Appointment] = field(default_factory=list)
     text: str = ""
 
@@ -132,6 +136,11 @@ async def build_digest(session: AsyncSession, family: Family, day: date) -> Dige
     names = {m.id: m.display_name for m in members}
     for checkin in await session.scalars(select(Checkin).where(Checkin.family_id == family.id, Checkin.day == day)):
         digest.checkins.append((checkin.member_id, names.get(checkin.member_id, titles.parent), checkin.status))
+    for log in await session.scalars(select(DoseLog).where(DoseLog.family_id == family.id, DoseLog.day == day)):
+        if log.status == "taken":
+            digest.doses_taken += 1
+        else:
+            digest.doses_missed += 1
     digest.tomorrow = list(
         await session.scalars(
             select(Appointment)
@@ -166,13 +175,17 @@ def digest_text(d: Digest, t: Titles) -> str:
     for _, name, status in d.checkins:
         who = t.Parent if name == t.parent else name
         parts.append(f"Sáng nay {who} {STATUS_WORDS[status]}.")
+    if d.doses_taken or d.doses_missed:
+        dose = f"Thuốc: {t.parent} đã bấm “Đã uống” {d.doses_taken} lần"
+        parts.append(dose + (f", {d.doses_missed} lần chưa bấm." if d.doses_missed else "."))
     for appointment in d.tomorrow[:2]:
         parts.append(f"Mai {appointment.starts_at.astimezone(VIETNAM):%H:%M} {appointment.title}.")
     return " ".join(parts)
 
 
 class CareWorker:
-    """Chạy trong vòng nền: ghi "chưa trả lời hỏi thăm" khi quá giờ, và gửi bản tin buổi tối đúng giờ từng người con."""
+    """Chạy trong vòng nền: ghi "chưa trả lời hỏi thăm" và thuốc chưa bấm "Đã uống" khi quá giờ,
+    và gửi bản tin buổi tối đúng giờ từng người con."""
 
     # Việc tính theo phút, không cần quét mọi gia đình mỗi vòng 2 giây của bộ gửi cảnh báo.
     EVERY_SECONDS = 60
@@ -190,6 +203,7 @@ class CareWorker:
         async with self.sessionmaker() as session:
             for family in await session.scalars(select(Family)):
                 await self._sweep_checkins(session, family, now)
+                await doses.sweep(session, family, now)
                 await self._send_digests(session, family, now)
             await session.commit()
 

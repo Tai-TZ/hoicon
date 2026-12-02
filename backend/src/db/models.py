@@ -326,6 +326,29 @@ class PrescriptionItem(Base):
     prescription: Mapped[Prescription] = relationship(back_populates="items")
 
 
+class DoseLog(Base):
+    """Một giờ uống thuốc trong ngày (giờ Việt Nam): bố mẹ bấm "Đã uống" (taken), hoặc quá giờ chưa bấm (missed).
+
+    Ghi theo giờ uống, không theo từng thuốc, vì lời nhắc trên máy bố mẹ gom các thuốc cùng giờ thành một.
+    """
+
+    __tablename__ = "dose_logs"
+    __table_args__ = (
+        UniqueConstraint("family_id", "day", "time"),
+        CheckConstraint("status IN ('taken', 'missed')", name="status"),
+    )
+
+    id: Mapped[str] = _id_column()
+    family_id: Mapped[str] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"))
+    # Người bấm "Đã uống"; None khi máy chủ ghi "missed".
+    member_id: Mapped[str | None] = mapped_column(ForeignKey("members.id", ondelete="SET NULL"))
+    day: Mapped[date] = mapped_column(Date)
+    time: Mapped[str] = mapped_column(String(5))  # "HH:MM"
+    status: Mapped[str] = mapped_column(String(8))
+    recorded_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = _created_at()
+
+
 class AlertDelivery(Base):
     """Hàng đợi gửi thông báo (outbox): ghi cùng giao dịch với sự kiện, server khởi động lại cũng không mất."""
 

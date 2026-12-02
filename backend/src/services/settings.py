@@ -35,6 +35,10 @@ class FamilySettings(BaseModel):
     checkin_enabled: bool = True
     checkin_time: Clock = "09:00"
     checkin_deadline: Clock = "12:00"
+    # Xác nhận uống thuốc: quá giờ uống dose_grace_minutes phút chưa bấm "Đã uống" thì ghi bỏ lỡ;
+    # bỏ lỡ hai lần liền thì báo con.
+    dose_check_enabled: bool = True
+    dose_grace_minutes: int = Field(default=120, ge=30, le=360)
 
     @model_validator(mode="after")
     def _deadline_after_time(self) -> "FamilySettings":
@@ -71,6 +75,8 @@ class FamilySettingsPatch(BaseModel):
     checkin_enabled: bool | None = None
     checkin_time: Clock | None = None
     checkin_deadline: Clock | None = None
+    dose_check_enabled: bool | None = None
+    dose_grace_minutes: int | None = Field(default=None, ge=30, le=360)
 
 
 class MemberSettings(BaseModel):

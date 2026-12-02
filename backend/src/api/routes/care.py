@@ -62,6 +62,8 @@ class DigestOut(BaseModel):
     waiting: int
     red_alerts: int
     checkins: list[DigestCheckin]
+    doses_taken: int
+    doses_missed: int
     tomorrow: list[DigestAppointment]
     text: str
 
@@ -104,6 +106,8 @@ async def digest(auth: ChildDep, session: SessionDep, day: date | None = None) -
         waiting=result.waiting,
         red_alerts=result.red_alerts,
         checkins=[DigestCheckin(member_id=m, name=n, status=s) for m, n, s in result.checkins],
+        doses_taken=result.doses_taken,
+        doses_missed=result.doses_missed,
         tomorrow=[
             DigestAppointment(title=a.title, starts_at=a.starts_at.astimezone(VIETNAM).isoformat())
             for a in result.tomorrow

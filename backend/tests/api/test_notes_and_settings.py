@@ -166,6 +166,8 @@ async def test_family_settings_defaults_and_updates(client, family):
         "checkin_enabled": True,
         "checkin_time": "09:00",
         "checkin_deadline": "12:00",
+        "dose_check_enabled": True,
+        "dose_grace_minutes": 120,
     }
     updated = await client.patch(
         "/api/v1/family/settings", json={"speech_rate": 0.8, "text_scale": 1.3}, headers=family.child

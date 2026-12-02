@@ -1,11 +1,14 @@
-"""Tủ thuốc và lịch uống. Chỉ thuốc đã được người xác nhận mới vào lịch nhắc."""
+"""Tủ thuốc, lịch uống và xác nhận đã uống. Chỉ thuốc đã được người xác nhận mới vào lịch nhắc."""
 
-from typing import Literal
+from datetime import date, datetime, timedelta
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Query, Response
+from pydantic import BaseModel, Field
 
-from src.api.deps import AuthDep, ChildDep, SessionDep
-from src.db.models import Prescription
+from src.api.deps import AuthDep, ChildDep, SessionDep, limit_auth
+from src.core.clock import utcnow
+from src.db.models import DoseLog, Prescription
 from src.schemas.prescription import (
     ConfirmOut,
     ConfirmRequest,
@@ -16,8 +19,8 @@ from src.schemas.prescription import (
     PrescriptionsOut,
     ScheduleItem,
 )
+from src.services import doses, prescriptions
 from src.services import events as event_queries
-from src.services import prescriptions
 from src.services.families import Auth
 
 router = APIRouter(tags=["tủ thuốc"])
@@ -107,3 +110,67 @@ async def medications(auth: AuthDep, session: SessionDep) -> MedicationsOut:
             if not item.needs_review and item.times
         ]
     )
+
+
+# ---------------------------------------------------------------- xác nhận đã uống
+
+
+class DoseIn(BaseModel):
+    time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="Giờ uống (giờ Việt Nam), ví dụ 07:00")
+    day: date | None = Field(default=None, description="Mặc định hôm nay; được ghi cho hôm qua (thuốc tối muộn)")
+
+
+class DoseOut(BaseModel):
+    day: date
+    time: str
+    status: Literal["taken", "missed"]
+    recorded_at: datetime | None
+
+    @classmethod
+    def of(cls, log: DoseLog) -> "DoseOut":
+        return cls(day=log.day, time=log.time, status=log.status, recorded_at=log.recorded_at)
+
+
+class DoseSlotOut(BaseModel):
+    time: str
+    drugs: list[str]
+    # due: đã tới giờ, chưa bấm; upcoming: chưa tới giờ; missed: quá hạn chờ mà chưa bấm.
+    status: Literal["taken", "missed", "due", "upcoming"]
+    recorded_at: datetime | None
+
+
+class DosesTodayOut(BaseModel):
+    day: date
+    slots: list[DoseSlotOut]
+
+
+class DosesOut(BaseModel):
+    doses: list[DoseOut]
+
+
+@router.post("/doses", response_model=DoseOut, dependencies=[limit_auth("dose", 60, 3600)])
+async def take_dose(body: DoseIn, auth: AuthDep, session: SessionDep) -> DoseOut:
+    """Bố mẹ bấm "Đã uống" cho một giờ uống (từ lời nhắc hoặc màn hình Thuốc hôm nay)."""
+    if auth.member.role != "parent":
+        raise HTTPException(status_code=403, detail="Chỉ máy của bố mẹ mới ghi được đã uống thuốc.")
+    log = await doses.record_taken(session, auth.family, auth.member, body.time, body.day, utcnow())
+    await session.commit()
+    return DoseOut.of(log)
+
+
+@router.get("/doses/today", response_model=DosesTodayOut)
+async def doses_today(auth: AuthDep, session: SessionDep) -> DosesTodayOut:
+    """Các giờ uống hôm nay và trạng thái từng giờ."""
+    day, slots = await doses.today(session, auth.family.id, utcnow())
+    return DosesTodayOut(
+        day=day,
+        slots=[DoseSlotOut(time=s.time, drugs=s.drugs, status=s.status, recorded_at=s.recorded_at) for s in slots],
+    )
+
+
+@router.get("/doses", response_model=DosesOut)
+async def list_doses(auth: AuthDep, session: SessionDep, days: Annotated[int, Query(ge=1, le=90)] = 7) -> DosesOut:
+    """Các lần đã ghi trong `days` ngày gần nhất (hôm nay là ngày đầu), mới nhất trước."""
+    today = doses.vietnam_day(utcnow())
+    found = await doses.logs_between(session, auth.family.id, today - timedelta(days=days - 1), today)
+    return DosesOut(doses=[DoseOut.of(log) for log in found])
