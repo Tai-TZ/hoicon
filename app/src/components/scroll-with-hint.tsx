@@ -12,9 +12,11 @@ export function ScrollWithHint({ children, contentStyle }: { children: ReactNode
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const metrics = useRef({ content: 0, viewport: 0, y: 0 });
   const [hasMore, setHasMore] = useState(false);
+  const bottomGap = Number(contentStyle?.paddingBottom ?? styles.content.paddingBottom) + Spacing.one;
   const refreshMore = () => {
     const m = metrics.current;
-    setHasMore(m.content - m.viewport - m.y > 24);
+    // Khoảng trống chừa ở cuối không phải nội dung: chỉ còn nó thì đã đọc hết rồi.
+    setHasMore(m.content - m.viewport - m.y > bottomGap);
   };
 
   return (

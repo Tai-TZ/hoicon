@@ -45,7 +45,6 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: Touch.parent,
     alignItems: 'center',
-    justifyContent: 'center',
     gap: Spacing.half,
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.two,

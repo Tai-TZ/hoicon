@@ -46,6 +46,8 @@ export function pushDataOf(raw: Record<string, unknown> | undefined): PushData |
       return typeof raw.day === 'string' && typeof raw.time === 'string' ? { type: 'dose', day: raw.day, time: raw.time } : null;
     case 'appointment':
       return typeof raw.id === 'string' ? { type: 'appointment', id: raw.id } : null;
+    case 'blood_pressure':
+      return typeof raw.member_id === 'string' ? { type: 'blood_pressure', member_id: raw.member_id } : null;
     case 'checkin': {
       const status = raw.status;
       const valid = status === 'good' || status === 'tired' || status === 'unwell' || status === 'missed';

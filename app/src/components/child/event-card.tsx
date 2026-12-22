@@ -8,11 +8,19 @@ import { KIND_LABEL } from '@/constants/labels';
 import { Colors, FontSize, RiskTheme, Spacing } from '@/constants/theme';
 import { when } from '@/lib/format';
 import { askerLabel, type Titles } from '@/lib/honorific';
+import { isPlainQuestion } from '@/lib/quick-replies';
 import type { AskEvent } from '@/types/api';
 
 /** Cảnh báo cần người con để ý: Đỏ, Vàng, hoặc máy chưa chắc và cần con xem. */
 export function needsAttention(event: Pick<AskEvent, 'risk' | 'needs_review'>): boolean {
   return event.risk !== 'green' || event.needs_review;
+}
+
+/** Máy tóm tắt "Mẹ hỏi: …" thì trùng với câu hỏi đã hiện ngay trên, không cần lặp lại. */
+function summaryOf(event: AskEvent): string | null {
+  const summary = event.alert_summary || event.answer;
+  const opening = event.question_text?.trim().slice(0, 40);
+  return opening && summary.includes(opening) ? null : summary;
 }
 
 /** Một câu hỏi của bố mẹ trong danh sách: bấm để xem đầy đủ; cảnh báo thì có nút trả lời nhanh. */
@@ -33,43 +41,46 @@ export function EventCard({
 }) {
   const risk = RiskTheme[event.risk];
   const attention = needsAttention(event);
+  const summary = summaryOf(event);
+  const question = isPlainQuestion(event) ? event.question_text : null;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${risk.label}. ${event.title}. Bấm để xem`} onPress={onOpen}>
+    // Cả thẻ bấm được, nhưng không gộp thành một nút: trình đọc màn hình phải thấy từng nút trả lời bên trong.
+    <Pressable accessible={false} onPress={onOpen}>
       {({ pressed }) => (
         <Card color={event.risk === 'green' ? Colors.surface : risk.soft} style={pressed ? styles.pressed : undefined}>
           <View style={styles.head}>
-            <RiskBadge risk={event.risk} />
-            {event.needs_review && <Chip label={`Cần ${t.child} xem`} icon="eye" />}
+            {!question && <RiskBadge risk={event.risk} />}
+            {event.needs_review && <Chip label={question ? `Chờ ${t.child} trả lời` : `Cần ${t.child} xem`} icon={question ? 'note' : 'eye'} />}
             {!!event.claimed_by && <Chip label={`${event.claimed_by} nhận`} icon="check" />}
             <Txt size={FontSize.small} color={Colors.textMuted} style={styles.meta} numberOfLines={1}>
               {KIND_LABEL[event.kind] ?? 'Câu hỏi'} · {when(event.created_at)}
             </Txt>
           </View>
           <Txt size={FontSize.sub} weight="bold" color={risk.text}>
-            {event.title}
+            {question ? `${askerLabel(event.asked_by, t)} hỏi: “${question}”` : event.title}
           </Txt>
-          {!!event.question_text && (
-            <Txt color={Colors.textMuted} numberOfLines={2}>
+          {!question && !!event.question_text && (
+            <Txt size={FontSize.sub} numberOfLines={3}>
               {askerLabel(event.asked_by, t)} hỏi: “{event.question_text}”
             </Txt>
           )}
           {!!event.image_url && <EventPhoto event={event} height={160} />}
-          <Txt numberOfLines={3}>{event.alert_summary || event.answer}</Txt>
+          {summary && <Txt numberOfLines={3}>{summary}</Txt>}
           <SignalChips signals={event.signals} />
           <View style={styles.foot}>
             <Txt size={FontSize.small} color={Colors.textMuted}>
               {event.seen_at ? `Đã xem${event.seen_by ? ` · ${event.seen_by}` : ''}` : 'Chưa ai xem'}
             </Txt>
-            <View style={styles.more}>
+            <Pressable accessibilityRole="button" onPress={onOpen} hitSlop={Spacing.two} style={styles.more}>
               <Txt size={FontSize.small} weight="semibold" color={Colors.primary}>
                 Xem chi tiết
               </Txt>
               <Icon name="chevron" size={14} color={Colors.primary} />
-            </View>
+            </Pressable>
           </View>
           {attention && <QuickReplies event={event} t={t} sentText={sentText} disabled={replying} onSend={onReply} />}
           {attention && !sentText && (
-            <TextLink label="Nhắn bằng giọng, hoặc lưu thành lời dặn ›" size={FontSize.small} onPress={onOpen} />
+            <TextLink label="Viết hoặc nói câu trả lời khác" size={FontSize.small} onPress={onOpen} />
           )}
         </Card>
       )}

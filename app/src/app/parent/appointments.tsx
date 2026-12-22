@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +7,7 @@ import { LoadingDots } from '@/components/loading';
 import { ScrollWithHint } from '@/components/scroll-with-hint';
 import { BigButton, Card, Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
+import { useBackHome } from '@/hooks/use-back-home';
 import { useNow } from '@/hooks/use-now';
 import { useStore } from '@/hooks/use-store';
 import { useTitles } from '@/hooks/use-titles';
@@ -28,7 +28,6 @@ function spokenList(list: readonly Appointment[], t: Titles, now: Date): string 
 
 /** "Lịch hẹn": các buổi hẹn sắp tới, ngày và giờ thật to; mở ra tự đọc, máy nhắc trước giờ hẹn. */
 export default function ParentAppointmentsScreen() {
-  const router = useRouter();
   const t = useTitles();
   const appointments = useStore(appointmentStore);
   const now = useNow();
@@ -52,11 +51,7 @@ export default function ParentAppointmentsScreen() {
     say(spokenList(appointments.filter((a) => Date.parse(a.starts_at) > time.getTime() - GRACE_MS), t, time));
   }, [appointments, t]);
 
-  const back = () => {
-    stopSpeaking();
-    if (router.canGoBack()) router.back();
-    else router.replace('/parent');
-  };
+  const back = useBackHome();
 
   return (
     <SafeAreaView style={styles.screen}>

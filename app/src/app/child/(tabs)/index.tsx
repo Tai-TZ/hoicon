@@ -9,7 +9,7 @@ import { EventCard, needsAttention } from '@/components/child/event-card';
 import { NotifyCard } from '@/components/child/notify-card';
 import { Page, TabHeader } from '@/components/child/page';
 import { LoadingDots } from '@/components/loading';
-import { Card, SmallButton, TextLink, Txt } from '@/components/ui';
+import { Card, SmallButton, Txt } from '@/components/ui';
 import { Colors, FontSize, Radius, Spacing, Touch } from '@/constants/theme';
 import { useFamilySettings } from '@/hooks/use-family-settings';
 import { useFocusedPolling } from '@/hooks/use-focused-polling';
@@ -19,7 +19,7 @@ import { useStore } from '@/hooks/use-store';
 import { useTitles } from '@/hooks/use-titles';
 import { errorMessage, listEvents } from '@/lib/api';
 import { checkinStore, syncCheckins } from '@/lib/checkins';
-import { parentLabel } from '@/lib/honorific';
+import { capitalize, parentLabel } from '@/lib/honorific';
 import { call } from '@/lib/speak';
 import type { AskEvent } from '@/types/api';
 
@@ -29,9 +29,16 @@ type Filter = 'attention' | 'all';
 /** Trang đầu mới tải thay cho phần đầu danh sách; các trang cũ hơn đã tải thêm thì giữ lại. */
 function merge(fresh: AskEvent[], previous: AskEvent[] | null): AskEvent[] {
   if (!previous?.length || !fresh.length) return fresh;
+  const before = new Map(previous.map((e) => [e.id, e]));
+  // Tin không đổi thì giữ nguyên đối tượng cũ, để lần tải lại mỗi vài giây không vẽ lại các thẻ.
+  const page = fresh.map((e) => {
+    const old = before.get(e.id);
+    return old && JSON.stringify(old) === JSON.stringify(e) ? old : e;
+  });
   const ids = new Set(fresh.map((e) => e.id));
   const oldest = fresh[fresh.length - 1].created_at;
-  return [...fresh, ...previous.filter((e) => !ids.has(e.id) && e.created_at < oldest)];
+  const merged = [...page, ...previous.filter((e) => !ids.has(e.id) && e.created_at < oldest)];
+  return merged.length === previous.length && merged.every((e, i) => e === previous[i]) ? previous : merged;
 }
 
 /** Thẻ "Cảnh báo": những gì bố mẹ đã hỏi, cảnh báo cần để ý lên đầu, trả lời một chạm. */
@@ -115,12 +122,12 @@ export default function AlertsTab() {
         <View>
           <TabHeader
             title="Cảnh báo"
-            subtitle={`Đang trông chừng giúp ${parentLabel(t)}`}
+            subtitle={parentLabel(t) === t.parent ? undefined : capitalize(parentLabel(t))}
             right={parentPhone ? <SmallButton label={`Gọi ${t.parent}`} icon="phone" onPress={() => call(parentPhone)} /> : undefined}
           />
           <View style={styles.today}>
             {showCheckin && checkins && <CheckinChips t={t} list={checkins} checkinTime={settings.checkin_time} now={now} />}
-            <TextLink label="Bản tin hôm nay ›" size={FontSize.small} onPress={() => router.push('/child/digest')} />
+            <SmallButton label="Bản tin" icon="calendar" tone="soft" onPress={() => router.push('/child/digest')} />
           </View>
         </View>
       }>
@@ -210,7 +217,14 @@ function FilterButton({ label, active, onPress }: { label: string; active: boole
 }
 
 const styles = StyleSheet.create({
-  today: { paddingHorizontal: Spacing.three, gap: Spacing.half },
+  today: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+  },
   loading: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.five },
   filters: { flexDirection: 'row', gap: Spacing.two },
   filter: {

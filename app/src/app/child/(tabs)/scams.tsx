@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { EmptyState } from '@/components/art/empty-state';
+import { LessonCard } from '@/components/child/lesson-card';
 import { Page, TabHeader } from '@/components/child/page';
 import { ScamCheckBox } from '@/components/child/scam-check';
 import { ScamPatternList } from '@/components/child/scam-patterns';
@@ -12,9 +13,9 @@ import { RiskBadge } from '@/components/risk-badge';
 import { Card, Chip, SectionTitle, SmallButton, Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useTitles } from '@/hooks/use-titles';
-import { errorMessage, getScamPatterns, listEvents } from '@/lib/api';
+import { errorMessage, getScamLesson, getScamPatterns, listEvents } from '@/lib/api';
 import { when } from '@/lib/format';
-import type { AskEvent, ScamPatterns } from '@/types/api';
+import type { AskEvent, ScamLesson, ScamPatterns } from '@/types/api';
 
 /** Thẻ "Kho lừa đảo": tra cứu, các tin lừa đảo gia đình đã gặp, và dấu hiệu nhận biết. */
 export default function ScamsTab() {
@@ -22,13 +23,14 @@ export default function ScamsTab() {
   const t = useTitles();
   const [history, setHistory] = useState<AskEvent[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
+  const [lesson, setLesson] = useState<ScamLesson | null>(null);
   const [patterns, setPatterns] = useState<ScamPatterns | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
 
   const load = useCallback(async () => {
-    const [page, learned] = await Promise.allSettled([listEvents({ kind: 'scam', limit: 20 }), getScamPatterns()]);
+    const [page, learned, week] = await Promise.allSettled([listEvents({ kind: 'scam', limit: 20 }), getScamPatterns(), getScamLesson()]);
     if (page.status === 'fulfilled') {
       setHistory(page.value.events);
       setCursor(page.value.next_cursor);
@@ -37,6 +39,7 @@ export default function ScamsTab() {
       setError(errorMessage(page.reason, 'Chưa tải được.'));
     }
     if (learned.status === 'fulfilled') setPatterns(learned.value);
+    if (week.status === 'fulfilled') setLesson(week.value);
   }, []);
 
   useFocusEffect(
@@ -65,6 +68,7 @@ export default function ScamsTab() {
   return (
     <Page tab refreshing={refreshing} onRefresh={refresh} header={<TabHeader seed={19} title="Kho lừa đảo" subtitle="Tra cứu và học cách nhận ra" />}>
       <ScamCheckBox />
+      {lesson && <LessonCard lesson={lesson} />}
 
       <SectionTitle>{`Tin lừa đảo ${t.parent} đã gặp`}</SectionTitle>
       {!!error && (

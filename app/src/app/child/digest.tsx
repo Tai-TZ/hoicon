@@ -135,6 +135,18 @@ export default function DigestScreen() {
             )}
           </Card>
 
+          {digest.blood_pressures > 0 && (
+            <SmallButton
+              label={`Xem ${digest.blood_pressures} lần đo huyết áp`}
+              icon="pressure"
+              onPress={() =>
+                t.parents.length === 1
+                  ? router.push({ pathname: '/child/pressure/[memberId]', params: { memberId: t.parents[0].id } })
+                  : router.navigate('/child/family')
+              }
+            />
+          )}
+
           <SectionHeading icon="calendar" seed={9} title="Ngày mai" />
           <Card>
             {digest.tomorrow.length === 0 ? (

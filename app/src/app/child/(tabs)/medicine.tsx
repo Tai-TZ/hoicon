@@ -160,7 +160,7 @@ function PrescriptionCard({ prescription, onPress }: { prescription: Prescriptio
             <Txt size={FontSize.small} weight="bold">
               {[item.drug, item.dose].filter(Boolean).join(' ')}
             </Txt>
-            {item.times.length ? ` — ${item.times.join(', ')}` : ' — chưa có giờ uống'}
+            {item.times.length ? `: ${item.times.join(', ')}` : ', chưa có giờ uống'}
           </Txt>
         ))}
       </Card>

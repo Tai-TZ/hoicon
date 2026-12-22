@@ -21,6 +21,7 @@ export default function ChildLayout() {
   // Bấm vào thông báo (kể cả khi app đang tắt): cảnh báo thì mở thẳng cảnh báo đó;
   // "có máy mới vào gia đình" thì mở thẻ Gia đình để gỡ ngay nếu không phải người nhà;
   // hỏi thăm (không khoẻ, chưa trả lời) mở thẻ Cảnh báo có tình trạng sáng nay; bản tin mở "Hôm nay";
+  // huyết áp rất cao mở sổ huyết áp của người đó;
   // thông tin cũ cần xem lại mở thẻ Gia đình; bố mẹ báo một câu trả lời sai thì mở đúng câu đó.
   useNotificationTaps((data) => {
     if (data.type === 'alert' || data.type === 'escalation' || data.type === 'content_report' || data.type === 'claim') {
@@ -30,6 +31,8 @@ export default function ChildLayout() {
     } else if (data.type === 'checkin') {
       router.navigate('/child');
       syncCheckins().catch(() => undefined);
+    } else if (data.type === 'blood_pressure') {
+      router.push({ pathname: '/child/pressure/[memberId]', params: { memberId: data.member_id } });
     } else if (data.type === 'dose') {
       router.navigate('/child/medicine');
     } else if (data.type === 'review') {
@@ -69,6 +72,7 @@ export default function ChildLayout() {
       <Stack.Screen name="settings" options={{ title: 'Cài đặt' }} />
       <Stack.Screen name="voice" options={{ title: 'Ghi giọng của bạn' }} />
       <Stack.Screen name="digest" options={{ title: 'Hôm nay' }} />
+      <Stack.Screen name="pressure/[memberId]" options={{ title: 'Huyết áp' }} />
       <Stack.Screen name="profile/[memberId]" options={{ title: 'Hồ sơ' }} />
       <Stack.Screen name="contacts" options={{ title: 'Danh bạ tin cậy' }} />
       <Stack.Screen name="contact/[id]" options={{ title: 'Người tin cậy' }} />

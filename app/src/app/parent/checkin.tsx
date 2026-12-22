@@ -1,5 +1,4 @@
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +7,7 @@ import { SonAvatar } from '@/components/art/framed-avatar';
 import { LoadingDots } from '@/components/loading';
 import { BigButton, TextLink, Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
+import { useBackHome } from '@/hooks/use-back-home';
 import { useTitles } from '@/hooks/use-titles';
 import { answerCheckin } from '@/lib/api';
 import { markAsked } from '@/lib/checkins';
@@ -37,7 +37,6 @@ function confirmation(answer: Answer, t: Titles): string {
  * giờ hỏi thăm (mỗi ngày một lần) hoặc khi bấm lời nhắc. "Không khoẻ" báo con ngay và có nút gọi.
  */
 export default function CheckinScreen() {
-  const router = useRouter();
   const t = useTitles();
   const [stage, setStage] = useState<Stage>({ name: 'ask' });
   const phone = t.childPhone;
@@ -52,11 +51,7 @@ export default function CheckinScreen() {
     };
   }, [t.parent, t.Parent]);
 
-  const close = () => {
-    stopSpeaking();
-    if (router.canGoBack()) router.back();
-    else router.replace('/parent');
-  };
+  const close = useBackHome();
 
   const send = (answer: Answer) => {
     setStage({ name: 'sending', answer });

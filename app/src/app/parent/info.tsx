@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +6,7 @@ import { ParentAvatar } from '@/components/art/framed-avatar';
 import { ScrollWithHint } from '@/components/scroll-with-hint';
 import { BigButton, Card, Txt } from '@/components/ui';
 import { Colors, FontSize, Riso, Spacing, Touch } from '@/constants/theme';
+import { useBackHome } from '@/hooks/use-back-home';
 import { useNow } from '@/hooks/use-now';
 import { useStore } from '@/hooks/use-store';
 import { useTitles } from '@/hooks/use-titles';
@@ -45,7 +45,6 @@ function profileRows(profile: Profile | undefined, year: number): Row[] {
  * nhờ bản đã lưu trên máy.
  */
 export default function ParentInfoScreen() {
-  const router = useRouter();
   const t = useTitles();
   const { member } = useSession();
   const memberId = member?.id ?? null;
@@ -65,7 +64,7 @@ export default function ParentInfoScreen() {
 
   const profile = memberId ? profiles?.[memberId] : undefined;
   const rows = profileRows(profile, new Date(now).getFullYear());
-  const medLines = (meds ?? []).map((m) => `${[m.drug, m.dose].filter(Boolean).join(' ')}${m.times.length ? ` — ${m.times.join(', ')}` : ''}`);
+  const medLines = (meds ?? []).map((m) => `${[m.drug, m.dose].filter(Boolean).join(' ')}${m.times.length ? `: ${m.times.join(', ')}` : ''}`);
   const people = allCallees(t, contacts).filter((c) => c.emergency);
   const name = member?.display_name ?? t.Parent;
 
@@ -76,11 +75,7 @@ export default function ParentInfoScreen() {
     say(parts.join('. '));
   };
 
-  const back = () => {
-    stopSpeaking();
-    if (router.canGoBack()) router.back();
-    else router.replace('/parent');
-  };
+  const back = useBackHome();
 
   return (
     <SafeAreaView style={styles.screen}>

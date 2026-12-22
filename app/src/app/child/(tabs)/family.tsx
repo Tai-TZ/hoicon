@@ -1,13 +1,13 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { CheckinStrip } from '@/components/child/checkin-status';
 import { InfoEntry } from '@/components/child/info-entry';
 import { MemberRow } from '@/components/child/member-row';
 import { Page, TabHeader } from '@/components/child/page';
 import { StaleInfo } from '@/components/child/stale-info';
-import { Card, Icon, SectionTitle, SmallButton, TextLink, Txt } from '@/components/ui';
+import { Card, SectionTitle, SmallButton, TextLink, Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useFamilySettings } from '@/hooks/use-family-settings';
 import { useNow } from '@/hooks/use-now';
@@ -50,21 +50,6 @@ export default function FamilyTab() {
       refreshing={refreshing}
       onRefresh={pull}
       header={<TabHeader seed={29} title="Gia đình" right={<SmallButton label="Cài đặt" icon="settings" onPress={openSettings} />} />}>
-      <Pressable accessibilityRole="button" onPress={openSettings}>
-        <Card color={Colors.primarySoft}>
-          <View style={styles.row}>
-            <Icon name="settings" size={22} color={Colors.primary} />
-            <Txt weight="bold" style={styles.flex}>
-              Cài đặt
-            </Txt>
-            <Icon name="chevron" size={16} color={Colors.primary} />
-          </View>
-          <Txt size={FontSize.small} color={Colors.textMuted}>
-            Giọng đọc, tốc độ và cỡ chữ trên máy của {t.parent}; giờ yên lặng; giọng của bạn; Telegram; dữ liệu.
-          </Txt>
-        </Card>
-      </Pressable>
-
       {settings.checkin_enabled && parents.length > 0 && checkins && (
         <>
           <SectionTitle>Hỏi thăm 14 ngày qua</SectionTitle>
@@ -73,6 +58,17 @@ export default function FamilyTab() {
           </Card>
         </>
       )}
+
+      {parents.map((parent, index) => (
+        <InfoEntry
+          key={parent.id}
+          icon="pressure"
+          seed={53 + index}
+          title={`Sổ huyết áp của ${parents.length > 1 ? parent.display_name : t.parent}`}
+          why={`${parents.length > 1 ? parent.display_name : t.Parent} tự nhập số vừa đo. Số rất cao thì bạn được báo ngay.`}
+          onPress={() => router.push({ pathname: '/child/pressure/[memberId]', params: { memberId: parent.id } })}
+        />
+      ))}
 
       <StaleInfo />
 

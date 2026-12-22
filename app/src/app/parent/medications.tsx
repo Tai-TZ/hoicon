@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +7,7 @@ import { LoadingDots } from '@/components/loading';
 import { ScrollWithHint } from '@/components/scroll-with-hint';
 import { BigButton, Card, Chip, Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
+import { useBackHome } from '@/hooks/use-back-home';
 import { useNow } from '@/hooks/use-now';
 import { useStore } from '@/hooks/use-store';
 import { useTitles } from '@/hooks/use-titles';
@@ -15,7 +15,7 @@ import { dosesToday, takeDose } from '@/lib/api';
 import { clock, minutesOf, spokenTime } from '@/lib/format';
 import type { Titles } from '@/lib/honorific';
 import { type DoseSlot, medicationStore, slotsOf, syncMedications } from '@/lib/medications';
-import { say, stopSpeaking } from '@/lib/speak';
+import { say } from '@/lib/speak';
 import type { DoseSlot as DoseState } from '@/types/api';
 
 /** Bấm "Đã uống" sớm hơn giờ uống tối đa chừng này phút (máy chủ cũng cho phép đúng chừng này). */
@@ -36,7 +36,6 @@ function spokenSchedule(slots: readonly DoseSlot[], t: Titles): string {
  * Mỗi giờ đã tới có nút "Đã uống"; bấm rồi thì hiện "Đã uống lúc…". Quên bấm hai lần liền thì máy chủ báo con.
  */
 export default function MedicationsScreen() {
-  const router = useRouter();
   const t = useTitles();
   const meds = useStore(medicationStore);
   const now = useNow();
@@ -84,11 +83,7 @@ export default function MedicationsScreen() {
     say(spokenSchedule(slotsOf(meds), t));
   }, [meds, t]);
 
-  const back = () => {
-    stopSpeaking();
-    if (router.canGoBack()) router.back();
-    else router.replace('/parent');
-  };
+  const back = useBackHome();
 
   return (
     <SafeAreaView style={styles.screen}>

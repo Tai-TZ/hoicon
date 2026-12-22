@@ -58,6 +58,9 @@ Lời cảnh báo bố mẹ tin nhất không phải của ngân hàng, mà là 
 - **Kho lừa đảo**: lịch sử tin lừa đảo của gia đình; các chiêu hay gặp; tra một số điện thoại, đường link, số tài khoản xem đã bị bao nhiêu gia đình báo. Con có thể gửi tin lừa đảo lên kho chung để nhà khác được cảnh báo.
 - **Tủ thuốc**: đơn thuốc đọc từ ảnh (chờ xác nhận) hoặc con nhập tay; thuốc đã xác nhận được nhắc theo giờ trên máy bố mẹ.
 - **Xác nhận uống thuốc**: lời nhắc có nút "Đã uống" (bấm ngay trên thông báo hoặc trong "Thuốc hôm nay"). Quá giờ uống 2 tiếng chưa bấm, hai lần liền, thì báo con; bản tin buổi tối có số lần đã bấm. Chỉ bắt đầu tính từ lần đầu bố mẹ bấm, để máy còn bản app cũ không làm con bị báo nhầm.
+- **Sổ huyết áp**: bố mẹ bấm số vừa đo bằng phím to, máy đọc lại và nói số đó cao, thấp hay bình thường; con xem biểu đồ 30 ngày và gửi cả sổ cho bác sĩ. Số rất cao (trên 180/120) thì hỏi ngay có đau ngực, khó thở, tê yếu... không: có thì hiện nút gọi 115 và báo khẩn các con, không thì bảo nghỉ rồi đo lại. Mức được tính ngay trên máy nên mất mạng vẫn nhắc. Mốc lấy từ AHA và NHS (ghi ở `backend/src/services/blood_pressure.py`); app chỉ ghi và nhắc, không chẩn đoán, không nói gì về đổi thuốc. Số được mã hoá khi lưu, không nằm trong thông báo.
+- **Chiêu lừa tuần này**: mỗi thứ Hai một kiểu lừa, kèm tin nhắn để bố mẹ tập nhận ra. Bài nào cũng có cả tin bình thường để không thành nghi ngờ mọi thứ; không chấm điểm. Con thấy cùng bài đó trong thẻ Lừa đảo. Nội dung ở `backend/src/knowledge/lessons.py`, có test chạy bộ luật trên từng tin.
+- **Ngày âm lịch**: màn hình chính của bố mẹ hiện thứ, ngày dương và ngày âm; hỏi "hôm nay mùng mấy" là có câu trả lời ngay, không cần mạng AI.
 - **Cấp cứu**: câu có dấu hiệu đột quỵ, đau ngực, ngã không dậy được luôn là Đỏ, khuyên gọi 115 và báo con.
 
 ### Thiết kế cho người lớn tuổi
@@ -269,7 +272,8 @@ Mọi đường dẫn bắt đầu bằng `/api/v1` (trừ `/health` và trang c
 | Con trả lời | `POST /replies` (chữ và/hoặc lời nhắn thoại, `save_as_note`), `GET /replies?after=`, `GET /replies/{id}/audio` |
 | Chăm từ xa | `POST`/`GET /checkins` (hỏi thăm mỗi sáng), `GET /digest` (bản tin), `POST /events/{id}/helpful` (câu trả lời có giúp không) |
 | Tủ thuốc | `GET`/`POST /prescriptions`, `PUT`/`DELETE /prescriptions/{id}`, `POST /prescriptions/{id}/confirm`, `GET /medications`, `POST /doses` (đã uống), `GET /doses/today`, `GET /doses` |
-| Kho lừa đảo | `GET /scams/patterns`, `GET /scams/check?value=` |
+| Sổ huyết áp | `GET`/`POST /blood-pressure`, `POST /blood-pressure/{id}/symptoms` (bố mẹ báo có dấu hiệu nguy hiểm), `DELETE /blood-pressure/{id}` |
+| Kho lừa đảo | `GET /scams/patterns`, `GET /scams/lesson` (chiêu lừa tuần này), `GET /scams/check?value=` |
 | Giọng | `GET /voices` (giọng có sẵn và giọng của từng người con), `POST /tts` (câu tuỳ ý: giọng chung; `source` + `voice: child`: giọng con theo luật; `natural_voice`: nghe thử), `GET /tts/{id}`, `GET`/`POST`/`DELETE /voice/profile`, `GET /voice/script`, `POST /voice/preview` |
 | Khác | `POST /telegram/link`, `GET /health`, `GET /health/ready`, `GET /privacy` (HTML, công khai) |
 

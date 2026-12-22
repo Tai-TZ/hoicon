@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,6 +8,7 @@ import { ScrollWithHint } from '@/components/scroll-with-hint';
 import { BigButton, Card, Icon, Txt } from '@/components/ui';
 import { VoiceLabel } from '@/components/voice-label';
 import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
+import { useBackHome } from '@/hooks/use-back-home';
 import { useStore } from '@/hooks/use-store';
 import { useTitles } from '@/hooks/use-titles';
 import { noteStore, syncNotes } from '@/lib/notes';
@@ -21,7 +21,6 @@ import type { Note } from '@/types/api';
  * Chữ to; bấm một lần vào lời dặn nào là nghe lời đó (giọng thật của con nếu con đã ghi).
  */
 export default function ParentNotesScreen() {
-  const router = useRouter();
   const t = useTitles();
   const notes = useStore(noteStore);
   const [offline, setOffline] = useState(false);
@@ -55,11 +54,7 @@ export default function ParentNotesScreen() {
     setPlaying(null);
   };
 
-  const back = () => {
-    stopSpeaking();
-    if (router.canGoBack()) router.back();
-    else router.replace('/parent');
-  };
+  const back = useBackHome();
 
   return (
     <SafeAreaView style={styles.screen}>

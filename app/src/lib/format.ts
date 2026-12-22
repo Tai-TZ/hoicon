@@ -28,6 +28,12 @@ export function dayMonth(iso: string): string {
   return d ? `${d.getDate()}/${d.getMonth() + 1}` : '';
 }
 
+/** "Thứ Năm 20/11" */
+export function weekdayLabel(iso: string): string {
+  const d = parse(iso);
+  return d ? `${WEEKDAYS[d.getDay()]} ${dayMonth(iso)}` : '';
+}
+
 /** "Hôm nay", "Ngày mai", hoặc "Thứ Năm 20/11". */
 export function dayLabel(iso: string, now: Date = new Date()): string {
   const d = parse(iso);
@@ -37,7 +43,7 @@ export function dayLabel(iso: string, now: Date = new Date()): string {
   if (days === 0) return 'Hôm nay';
   if (days === 1) return 'Ngày mai';
   if (days === -1) return 'Hôm qua';
-  return `${WEEKDAYS[d.getDay()]} ${dayMonth(iso)}`;
+  return weekdayLabel(iso);
 }
 
 /** "Thứ Năm, 20/11/2026" */

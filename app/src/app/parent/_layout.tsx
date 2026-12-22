@@ -16,6 +16,7 @@ import { syncNotes } from '@/lib/notes';
 import { TAKEN_ACTION } from '@/lib/notifications';
 import { configureCheckinReminder, refreshReminders } from '@/lib/reminders';
 import { checkRepliesNow } from '@/lib/reply-feed';
+import { loadScamLesson, syncScamLesson } from '@/lib/scam-lesson';
 import { useSession } from '@/lib/session';
 import { configureSpeech, prepareAudio } from '@/lib/speak';
 import { vietnamNow } from '@/lib/vn-time';
@@ -35,6 +36,7 @@ export default function ParentLayout() {
     prepareAudio();
     medicationStore.load();
     loadFamilyInfo();
+    loadScamLesson();
   }, []);
 
   useEffect(() => {
@@ -53,6 +55,7 @@ export default function ParentLayout() {
       refreshReminders({ parent }).catch(() => undefined);
       syncNotes().catch(() => undefined);
       syncContacts().catch(() => undefined);
+      syncScamLesson().catch(() => undefined);
       if (memberId) syncProfile(memberId).catch(() => undefined);
     };
     sync();

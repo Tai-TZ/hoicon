@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +6,7 @@ import { SonAvatar } from '@/components/art/framed-avatar';
 import { ScrollWithHint } from '@/components/scroll-with-hint';
 import { BigButton, Card, Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
+import { useBackHome } from '@/hooks/use-back-home';
 import { useTitles } from '@/hooks/use-titles';
 import { answerVoiceProposal, ApiError, previewVoiceProposal } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -19,7 +19,6 @@ type Step = 'ask' | 'busy' | 'approved' | 'declined';
  * Bố mẹ nghe thử, rồi chọn Đồng ý hay Giữ giọng cũ. Chưa trả lời thì máy vẫn đọc bằng giọng cũ.
  */
 export default function ParentVoiceScreen() {
-  const router = useRouter();
   const t = useTitles();
   const { family, refresh } = useSession();
   const proposal = family?.voice_proposal ?? null;
@@ -38,11 +37,7 @@ export default function ParentVoiceScreen() {
     };
   }, []);
 
-  const back = () => {
-    stopSpeaking();
-    if (router.canGoBack()) router.back();
-    else router.replace('/parent');
-  };
+  const back = useBackHome();
 
   const listen = () => {
     setProblem(null);

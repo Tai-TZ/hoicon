@@ -359,6 +359,8 @@ export interface Digest {
   checkins: { member_id: string; name: string; status: CheckinStatus }[];
   doses_taken: number;
   doses_missed: number;
+  /** Số lần đo huyết áp hôm nay (không kèm con số). */
+  blood_pressures: number;
   /** Chuyện hôm nay bố mẹ lại hỏi, nên viết lời dặn. */
   note_hint: string | null;
   tomorrow: { title: string; starts_at: string }[];
@@ -448,6 +450,31 @@ export interface ScamPatterns {
   scenarios: ScamScenario[];
 }
 
+/** Chiêu lừa tuần này: một kịch bản và vài tin nhắn để tập nhận ra. */
+export interface ScamLesson {
+  /** Thứ Hai của tuần (YYYY-MM-DD, giờ Việt Nam). */
+  week: string;
+  scenario: ScamScenario;
+  practice: { text: string; is_scam: boolean; why: string }[];
+}
+
+export type BloodPressureLevel = 'very_high' | 'high' | 'normal' | 'low';
+
+export interface BloodPressureReading {
+  systolic: number;
+  diastolic: number;
+  pulse: number | null;
+  symptoms?: boolean;
+}
+
+export interface BloodPressureEntry {
+  id: string;
+  member_id: string;
+  reading: BloodPressureReading;
+  level: BloodPressureLevel;
+  measured_at: string;
+}
+
 export interface PairingCode {
   code: string;
   member_id: string;
@@ -480,6 +507,8 @@ export type PushData =
   /** Bố mẹ chưa bấm "Đã uống" hai lần liền (gửi cho người con). */
   | { type: 'dose'; day: string; time: string }
   | { type: 'appointment'; id: string }
+  /** Huyết áp rất cao, hoặc bố mẹ báo có dấu hiệu nguy hiểm (gửi cho người con). */
+  | { type: 'blood_pressure'; member_id: string }
   | { type: 'checkin'; member_id: string; status: CheckinStatus; day: string }
   | { type: 'digest'; day: string }
   /** Lời nhắc hỏi thăm buổi sáng đặt trên máy bố mẹ. */

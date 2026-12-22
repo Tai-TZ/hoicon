@@ -16,6 +16,11 @@ export const StorageKeys = {
   profiles: 'hoicon.profiles',
   /** Ngày (giờ Việt Nam) máy bố mẹ đã hiện màn hình hỏi thăm, để không hỏi hai lần trong ngày. */
   checkinAskedDay: 'hoicon.checkinAskedDay',
+  /** Các lần đo huyết áp gần đây của máy này. */
+  bloodPressure: 'hoicon.bloodPressure',
+  /** Bài "chiêu lừa tuần này" và tuần đã xem xong. */
+  scamLesson: 'hoicon.scamLesson',
+  scamLessonDone: 'hoicon.scamLessonDone',
   /** Bố mẹ đã xem màn hình giải thích thông báo. */
   notifyIntroDone: 'hoicon.notifyIntroDone',
 } as const;

@@ -14,7 +14,7 @@ export function QuickReplies({
   disabled,
   onSend,
 }: {
-  event: Pick<AskEvent, 'kind' | 'risk'>;
+  event: Pick<AskEvent, 'kind' | 'risk' | 'image_url'>;
   t: Titles;
   sentText?: string;
   disabled?: boolean;

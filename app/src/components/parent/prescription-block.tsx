@@ -114,7 +114,7 @@ export function PrescriptionBlock({ prescription }: { prescription: Prescription
           </Txt>
           {schedule.map((item, index) => (
             <Txt key={`${item.drug}-${index}`} size={FontSize.parentBody} weight="semibold">
-              {item.times.join(', ')} — {item.drug} {item.dose}
+              {item.times.join(', ')}: {item.drug} {item.dose}
             </Txt>
           ))}
           {needsChild.length > 0 && (

@@ -6,11 +6,13 @@ import { AppState } from 'react-native';
 
 import { ApiError, getMe, setAuthToken, setUnauthorizedHandler } from '@/lib/api';
 import { clearLastReply } from '@/lib/last-reply';
+import { bloodPressureStore } from '@/lib/blood-pressure';
 import { clearCheckins } from '@/lib/checkins';
 import { clearFamilyInfo } from '@/lib/family-info';
 import { medicationStore } from '@/lib/medications';
 import { clearNoteCache } from '@/lib/notes';
 import { clearLocalNotifications } from '@/lib/notifications';
+import { clearScamLesson } from '@/lib/scam-lesson';
 import { clearSentReplies } from '@/lib/sent-replies';
 import { DEFAULT_FAMILY_SETTINGS } from '@/lib/settings';
 import { configureSpeech, stopSpeaking } from '@/lib/speak';
@@ -89,6 +91,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     medicationStore.clear();
     clearFamilyInfo();
     clearCheckins();
+    bloodPressureStore.clear();
+    clearScamLesson();
     clearNoteCache();
     clearSentReplies();
     await Promise.allSettled([
