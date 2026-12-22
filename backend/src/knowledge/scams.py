@@ -85,7 +85,7 @@ SIGNS: tuple[Sign, ...] = (
         key="credentials",
         label="Xin mã OTP, giấy tờ",
         phrase="xin mã OTP hoặc giấy tờ",
-        description="Xin mã OTP, mật khẩu, ảnh căn cước, quét khuôn mặt — không ai được xin những thứ này.",
+        description="Xin mã OTP, mật khẩu, ảnh căn cước, quét khuôn mặt. Không ai được xin những thứ này.",
         action="Không đọc mã OTP cho ai",
         patterns=(
             "otp",
@@ -261,6 +261,27 @@ SCENARIOS: tuple[Scenario, ...] = (
         groups=(("bảo hiểm xã hội", "bhxh", "lương hưu", "bảo hiểm y tế"),),
     ),
     Scenario(
+        key="free_tour",
+        title="Du lịch miễn phí, hội thảo tri ân",
+        description="Mời đi lễ, đi chơi miễn phí rồi đưa vào hội thảo bán hàng. Vài lần đầu mua xong được trả lại "
+        "tiền để tin, sau đó bán thực phẩm chức năng giá cao và không trả lại nữa.",
+        advice="Đi chơi miễn phí mà bảo nộp tiền mua hàng thì đừng mua, kể cả khi họ hứa trả lại tiền.",
+        examples=("Mời bác đi lễ chùa miễn phí, dự hội thảo tri ân, mua hàng được hoàn tiền ngay tại chỗ.",),
+        groups=(
+            (
+                "du lịch miễn phí",
+                "đi chơi miễn phí",
+                "đi lễ miễn phí",
+                "đi lễ chùa miễn phí",
+                "tham quan miễn phí",
+                "chuyến đi miễn phí",
+                "hội thảo",
+                "tri ân",
+            ),
+            ("mua hàng", "hoàn tiền", "hoàn lại tiền", "trả lại tiền", "thực phẩm chức năng", "mua sản phẩm"),
+        ),
+    ),
+    Scenario(
         key="prize",
         title="Trúng thưởng, quà tri ân",
         description="Báo trúng thưởng, muốn nhận phải đóng phí hoặc mua thẻ cào.",
@@ -366,6 +387,10 @@ TIME_QUESTIONS: tuple[str, ...] = (
     "mấy giờ",
     "hôm nay là ngày",
     "bây giờ là",
+    "mùng mấy",
+    "mồng mấy",
+    "âm lịch ngày",
+    "ngày âm lịch",
 )
 
 OFFICIAL_ADVICE = (

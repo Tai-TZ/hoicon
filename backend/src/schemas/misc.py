@@ -1,6 +1,6 @@
 """Schema nhỏ: câu trả lời của con, kho lừa đảo, giọng đọc, health."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
@@ -69,6 +69,18 @@ class ScenarioOut(BaseModel):
 class PatternsOut(BaseModel):
     signs: list[SignOut]
     scenarios: list[ScenarioOut]
+
+
+class PracticeOut(BaseModel):
+    text: str
+    is_scam: bool
+    why: str
+
+
+class LessonOut(BaseModel):
+    week: date = Field(description="Thứ Hai của tuần này (giờ Việt Nam)")
+    scenario: ScenarioOut
+    practice: list[PracticeOut]
 
 
 class ScamCheckOut(BaseModel):

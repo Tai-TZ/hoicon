@@ -69,8 +69,11 @@ def handoff_delivery(event: Event, child: Member, before: Member | None, titles:
 
 async def hand_off(session: AsyncSession, now: datetime) -> int:
     """Chuyển các việc chưa ai xem sang người tiếp theo. Trả số việc đã chuyển."""
-    events = await session.scalars(
-        select(Event).where(
+    # Vòng này chạy vài giây một lần: lấy luôn gia đình cùng việc, bỏ sớm nhà không bật phân công.
+    rows = await session.execute(
+        select(Event, Family)
+        .join(Family, Family.id == Event.family_id)
+        .where(
             Event.alert_state.is_not(None),
             Event.risk != "red",
             Event.seen_at.is_(None),
@@ -79,10 +82,14 @@ async def hand_off(session: AsyncSession, now: datetime) -> int:
         )
     )
     moved = 0
-    for event in events:
-        family = await session.get(Family, event.family_id)
+    members_of: dict[str, list[Member]] = {}
+    for event, family in rows.all():
         settings = FamilySettings.load(family.settings)
-        members = await family_members(session, event.family_id)
+        if not settings.duty_enabled:
+            continue
+        if family.id not in members_of:
+            members_of[family.id] = await family_members(session, family.id)
+        members = members_of[family.id]
         if not routes_in_turn(event, settings, members):
             continue
         if await session.scalar(select(Reply.id).where(Reply.event_id == event.id).limit(1)) is not None:

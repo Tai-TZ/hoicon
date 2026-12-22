@@ -31,10 +31,17 @@ RED_SCAMS = [
     "Cán bộ phường báo bác được nhận tiền hỗ trợ, đọc mã xác nhận gửi về điện thoại để cán bộ chuyển tiền",
     # Trúng thưởng, số tiền nằm giữa "đóng" và "phí" (bộ thử của bản thi, D15-3)
     "Người ta báo mẹ trúng thưởng xe máy phải đóng 2 triệu phí nhận",
+    # Đi chơi miễn phí rồi bán hàng
+    "Mời bác đi lễ chùa miễn phí, dự hội thảo, chuyển khoản mua hàng hôm nay sẽ được hoàn tiền ngay",
     # Giả người nhà vừa đổi số
     "Mẹ ơi con đổi số rồi, máy cũ hỏng, mẹ lưu số này nhé, chuyển giúp con 5 triệu",
     "Me oi con doi so roi, me chuyen khoan giup con nhe",
 ]
+
+
+def test_free_trip_with_refund_promise_is_flagged_even_without_a_transfer():
+    result = run("Mời bác đi lễ chùa miễn phí, dự hội thảo tri ân, mua hàng được hoàn tiền tại chỗ")
+    assert result.kind == "scam" and result.risk == "yellow" and "đừng mua" in result.answer
 
 
 def test_new_number_alone_goes_to_child_without_accusing():

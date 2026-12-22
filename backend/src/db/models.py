@@ -387,6 +387,26 @@ class DoseLog(Base):
     created_at: Mapped[datetime] = _created_at()
 
 
+class BloodPressure(Base):
+    """Một lần đo huyết áp ở nhà do bố mẹ (hoặc con) nhập. Con số là dữ liệu sức khoẻ: mã hoá trong `reading_enc`."""
+
+    __tablename__ = "blood_pressures"
+    __table_args__ = (
+        # App gửi lại khi mạng chập chờn thì không ghi thành hai lần đo.
+        UniqueConstraint("member_id", "client_request_id"),
+        Index("ix_blood_pressures_family_measured", "family_id", "measured_at"),
+    )
+
+    id: Mapped[str] = _id_column()
+    family_id: Mapped[str] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"))
+    # Người được đo (luôn là bố mẹ).
+    member_id: Mapped[str] = mapped_column(ForeignKey("members.id", ondelete="CASCADE"))
+    client_request_id: Mapped[str] = mapped_column(String(64))
+    reading_enc: Mapped[str] = mapped_column(Text)
+    measured_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = _created_at()
+
+
 class AlertDelivery(Base):
     """Hàng đợi gửi thông báo (outbox): ghi cùng giao dịch với sự kiện, server khởi động lại cũng không mất."""
 

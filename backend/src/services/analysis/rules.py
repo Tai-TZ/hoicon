@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from src.core.clock import VIETNAM, now_vietnam_text, utcnow
+from src.core.lunar import to_lunar
 from src.knowledge.scams import SCENARIO_BY_KEY, SIGN_BY_KEY
 from src.services.analysis.impostor import Impostor
 from src.services.analysis.result import Analysis
@@ -194,7 +195,7 @@ def _time(inp: AnalysisInput) -> Analysis:
         risk="green",
         confidence=0.95,
         title=f"Bây giờ là {local:%H:%M}",
-        answer=f"Hôm nay là {now_vietnam_text(inp.now)}.",
+        answer=f"Hôm nay là {now_vietnam_text(inp.now)}, {to_lunar(local.date())}.",
     )
 
 

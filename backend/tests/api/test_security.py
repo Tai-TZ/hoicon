@@ -14,6 +14,11 @@ PROTECTED = [
     ("get", "/api/v1/prescriptions"),
     ("get", "/api/v1/medications"),
     ("get", "/api/v1/scams/patterns"),
+    ("get", "/api/v1/scams/lesson"),
+    ("get", "/api/v1/blood-pressure"),
+    ("post", "/api/v1/blood-pressure"),
+    ("post", "/api/v1/blood-pressure/x/symptoms"),
+    ("delete", "/api/v1/blood-pressure/x"),
     ("post", "/api/v1/tts"),
 ]
 

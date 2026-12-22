@@ -10,16 +10,28 @@
 
 import logging
 import time as time_module
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.core.clock import VIETNAM, utcnow
-from src.db.models import AlertDelivery, Appointment, Checkin, DoseLog, Event, Family, Member, Reply
+from src.db.models import (
+    AlertDelivery,
+    Appointment,
+    BloodPressure,
+    Checkin,
+    Device,
+    DoseLog,
+    Event,
+    Family,
+    Member,
+    Reply,
+)
 from src.services import doses, info_review, note_hints
-from src.services.families import family_members, members_with_devices, titles_for
+from src.services.families import family_members, titles_for
 from src.services.settings import FamilySettings, MemberSettings
 from src.services.titles import Titles
 
@@ -105,6 +117,7 @@ class Digest:
     checkins: list[tuple[str, str, str]] = field(default_factory=list)  # (member_id, tên, trạng thái)
     doses_taken: int = 0
     doses_missed: int = 0
+    blood_pressures: int = 0
     note_hint: str | None = None
     note_hint_count: int = 0
     tomorrow: list[Appointment] = field(default_factory=list)
@@ -144,6 +157,19 @@ async def build_digest(session: AsyncSession, family: Family, day: date) -> Dige
             digest.doses_taken += 1
         else:
             digest.doses_missed += 1
+    # Chỉ đếm số lần đo: con số là dữ liệu sức khoẻ, không đưa vào thông báo đi qua Expo, Apple, Google.
+    digest.blood_pressures = (
+        await session.scalar(
+            select(func.count())
+            .select_from(BloodPressure)
+            .where(
+                BloodPressure.family_id == family.id,
+                BloodPressure.measured_at >= start,
+                BloodPressure.measured_at < end,
+            )
+        )
+        or 0
+    )
     # Chỉ nhắc vào hôm bố mẹ lại hỏi, không nhắc tối nào cũng như nhau.
     for hint in await note_hints.hints(session, family.id, end):
         if hint.last_asked_at >= start:
@@ -186,6 +212,8 @@ def digest_text(d: Digest, t: Titles) -> str:
     if d.doses_taken or d.doses_missed:
         dose = f"Thuốc: {t.parent} đã bấm “Đã uống” {d.doses_taken} lần"
         parts.append(dose + (f", {d.doses_missed} lần chưa bấm." if d.doses_missed else "."))
+    if d.blood_pressures:
+        parts.append(f"{t.Parent} đo huyết áp {d.blood_pressures} lần, bạn mở app xem số nhé.")
     if d.note_hint:
         parts.append(
             f"{t.Parent} lại hỏi “{d.note_hint}” ({d.note_hint_count} lần trong tuần). "
@@ -194,6 +222,18 @@ def digest_text(d: Digest, t: Titles) -> str:
     for appointment in d.tomorrow[:2]:
         parts.append(f"Mai {appointment.starts_at.astimezone(VIETNAM):%H:%M} {appointment.title}.")
     return " ".join(parts)
+
+
+@dataclass(frozen=True)
+class Today:
+    """Dữ liệu dùng chung cho một lượt quét mọi gia đình."""
+
+    day: date
+    families: list[Family]
+    members: dict[str, list[Member]]  # theo gia đình
+    paired: set[str]  # người đang có máy
+    answered: set[str]  # người đã có dòng hỏi thăm hôm nay
+    tracking_doses: set[str]  # gia đình đã từng bấm "Đã uống"
 
 
 class CareWorker:
@@ -219,30 +259,44 @@ class CareWorker:
             self._last_run = time_module.monotonic()
         now = now or utcnow()
         async with self.sessionmaker() as session:
-            for family in await session.scalars(select(Family)):
-                await self._sweep_checkins(session, family, now)
-                await doses.sweep(session, family, now)
-                await self._send_digests(session, family, now)
+            today = await self._load(session, now)
+            for family in today.families:
+                await self._sweep_checkins(session, family, today, now)
+                # Chưa ai bấm "Đã uống" lần nào thì `doses.sweep` cũng không làm gì.
+                if family.id in today.tracking_doses:
+                    await doses.sweep(session, family, now)
+                await self._send_digests(session, family, today, now)
                 await self._review_info(session, family, now)
             await session.commit()
 
-    async def _sweep_checkins(self, session: AsyncSession, family: Family, now: datetime) -> None:
-        settings = FamilySettings.load(family.settings)
+    async def _load(self, session: AsyncSession, now: datetime) -> Today:
+        """Đọc một lần cho mọi gia đình, thay vì hỏi cơ sở dữ liệu nhiều câu cho từng nhà mỗi phút."""
         day = vietnam_day(now)
-        if not settings.checkin_enabled or now < at_vietnam(day, settings.checkin_deadline):
-            return
-        members = await family_members(session, family.id)
-        parents = [m for m in members if m.role == "parent"]
-        # Chỉ hỏi thăm bố mẹ đã có máy: chưa ghép máy thì "chưa trả lời" là chuyện đương nhiên, báo con chỉ gây ồn.
-        paired = await members_with_devices(session, [m.id for m in parents])
-        answered = set(
-            await session.scalars(select(Checkin.member_id).where(Checkin.family_id == family.id, Checkin.day == day))
+        members: dict[str, list[Member]] = defaultdict(list)
+        for member in await session.scalars(select(Member).order_by(Member.created_at)):
+            members[member.family_id].append(member)
+        return Today(
+            day=day,
+            families=list(await session.scalars(select(Family))),
+            members=members,
+            paired=set(await session.scalars(select(Device.member_id).where(Device.revoked_at.is_(None)).distinct())),
+            answered=set(await session.scalars(select(Checkin.member_id).where(Checkin.day == day))),
+            tracking_doses=set(
+                await session.scalars(select(DoseLog.family_id).where(DoseLog.status == "taken").distinct())
+            ),
         )
+
+    async def _sweep_checkins(self, session: AsyncSession, family: Family, today: Today, now: datetime) -> None:
+        settings = FamilySettings.load(family.settings)
+        if not settings.checkin_enabled or now < at_vietnam(today.day, settings.checkin_deadline):
+            return
+        members = today.members[family.id]
+        # Chỉ hỏi thăm bố mẹ đã có máy: chưa ghép máy thì "chưa trả lời" là chuyện đương nhiên, báo con chỉ gây ồn.
+        silent = [m for m in members if m.role == "parent" and m.id in today.paired and m.id not in today.answered]
         titles = titles_for(family, members)
-        for parent in parents:
-            if parent.id in paired and parent.id not in answered:
-                session.add(Checkin(family_id=family.id, member_id=parent.id, day=day, status="missed"))
-                session.add_all(checkin_alerts(parent, "missed", members, titles, day))
+        for parent in silent:
+            session.add(Checkin(family_id=family.id, member_id=parent.id, day=today.day, status="missed"))
+            session.add_all(checkin_alerts(parent, "missed", members, titles, today.day))
 
     async def _review_info(self, session: AsyncSession, family: Family, now: datetime) -> None:
         day = vietnam_day(now)
@@ -251,9 +305,9 @@ class CareWorker:
         self._reviewed_on[family.id] = day
         await info_review.sweep(session, family, now)
 
-    async def _send_digests(self, session: AsyncSession, family: Family, now: datetime) -> None:
-        day = vietnam_day(now)
-        members = await family_members(session, family.id)
+    async def _send_digests(self, session: AsyncSession, family: Family, today: Today, now: datetime) -> None:
+        day = today.day
+        members = today.members[family.id]
         due = [
             m
             for m in members

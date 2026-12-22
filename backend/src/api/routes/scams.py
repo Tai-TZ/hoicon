@@ -5,22 +5,36 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from src.api.deps import AuthDep, SessionDep, limit_auth
-from src.knowledge.scams import SCENARIOS, SIGNS
-from src.schemas.misc import PatternsOut, ScamCheckOut, ScenarioOut, SignOut
+from src.core.clock import VIETNAM, utcnow
+from src.knowledge.lessons import lesson_for
+from src.knowledge.scams import SCENARIO_BY_KEY, SCENARIOS, SIGNS, Scenario
+from src.schemas.misc import LessonOut, PatternsOut, PracticeOut, ScamCheckOut, ScenarioOut, SignOut
 from src.services import scams
 from src.services.analysis.indicators import classify
 
 router = APIRouter(tags=["kho lừa đảo"])
 
 
+def _scenario(s: Scenario) -> ScenarioOut:
+    return ScenarioOut(key=s.key, title=s.title, description=s.description, advice=s.advice, examples=list(s.examples))
+
+
 @router.get("/scams/patterns", response_model=PatternsOut)
 async def patterns(_: AuthDep) -> PatternsOut:
     return PatternsOut(
         signs=[SignOut(key=s.key, label=s.label, description=s.description) for s in SIGNS],
-        scenarios=[
-            ScenarioOut(key=s.key, title=s.title, description=s.description, advice=s.advice, examples=list(s.examples))
-            for s in SCENARIOS
-        ],
+        scenarios=[_scenario(s) for s in SCENARIOS],
+    )
+
+
+@router.get("/scams/lesson", response_model=LessonOut)
+async def lesson(_: AuthDep) -> LessonOut:
+    """Chiêu lừa tuần này: một kịch bản và vài tin nhắn để tập nhận ra."""
+    week, found = lesson_for(utcnow().astimezone(VIETNAM).date())
+    return LessonOut(
+        week=week,
+        scenario=_scenario(SCENARIO_BY_KEY[found.scenario]),
+        practice=[PracticeOut(text=p.text, is_scam=p.is_scam, why=p.why) for p in found.practice],
     )
 
 
