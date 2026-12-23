@@ -6,9 +6,9 @@ import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 /**
  * Vùng cuộn cho máy bố mẹ. Còn nội dung bên dưới chưa thấy thì hiện thanh "Còn nữa, bấm để đọc tiếp",
- * vì nhiều người lớn tuổi không biết kéo màn hình.
+ * vì nhiều người lớn tuổi không biết kéo màn hình. `fit`: cao vừa nội dung (trong thẻ nổi), hết chỗ mới cuộn.
  */
-export function ScrollWithHint({ children, contentStyle }: { children: ReactNode; contentStyle?: ViewStyle }) {
+export function ScrollWithHint({ children, contentStyle, fit }: { children: ReactNode; contentStyle?: ViewStyle; fit?: boolean }) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const metrics = useRef({ content: 0, viewport: 0, y: 0 });
   const [hasMore, setHasMore] = useState(false);
@@ -20,9 +20,10 @@ export function ScrollWithHint({ children, contentStyle }: { children: ReactNode
   };
 
   return (
-    <View style={styles.area}>
+    <View style={fit ? styles.fit : styles.area}>
       <ScrollView
         ref={scroll}
+        style={fit && styles.fit}
         contentContainerStyle={[styles.content, contentStyle]}
         showsVerticalScrollIndicator
         scrollEventThrottle={64}
@@ -66,6 +67,7 @@ export function ScrollWithHint({ children, contentStyle }: { children: ReactNode
 
 const styles = StyleSheet.create({
   area: { flex: 1 },
+  fit: { flexGrow: 0, flexShrink: 1 },
   content: { gap: Spacing.three, paddingBottom: Spacing.six, paddingRight: Spacing.one },
   // Thanh ngang che phần thẻ bị cắt dở, để chữ không chồng lên nhau.
   more: {

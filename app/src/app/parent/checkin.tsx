@@ -1,13 +1,15 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SonAvatar } from '@/components/art/framed-avatar';
 import { LoadingDots } from '@/components/loading';
+import { StageLayout } from '@/components/parent/stage-layout';
 import { BigButton, TextLink, Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
 import { useBackHome } from '@/hooks/use-back-home';
+import { useShortScreen } from '@/hooks/use-short-screen';
 import { useTitles } from '@/hooks/use-titles';
 import { answerCheckin } from '@/lib/api';
 import { markAsked } from '@/lib/checkins';
@@ -40,6 +42,8 @@ export default function CheckinScreen() {
   const t = useTitles();
   const [stage, setStage] = useState<Stage>({ name: 'ask' });
   const phone = t.childPhone;
+  const short = useShortScreen();
+  const answerHeight = short ? Touch.parent : Touch.parentMain;
 
   useEffect(() => {
     // Đã hiện thì hôm nay không tự hỏi lại nữa (kể cả khi bấm "Để sau").
@@ -78,10 +82,35 @@ export default function CheckinScreen() {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <View style={styles.top}>
-        <SonAvatar size={190} mood={stage.name === 'sending' ? 'thinking' : 'idle'} seed={3} />
+      <StageLayout
+        buttons={
+          <>
+            {stage.name === 'ask' && (
+              <>
+                <BigButton label="Khoẻ" icon="checkCircle" height={answerHeight} fontSize={34} onPress={() => send('good')} />
+                <BigButton label="Hơi mệt" icon="heart" tone="soft" height={answerHeight} fontSize={30} onPress={() => send('tired')} />
+                <BigButton label="Không khoẻ" icon="warning" tone="coral" height={answerHeight} fontSize={30} onPress={() => send('unwell')} />
+                <TextLink label="Để sau" color={Colors.textMuted} size={FontSize.sub} center onPress={close} />
+              </>
+            )}
+            {stage.name === 'failed' && (
+              <>
+                {callButtons}
+                <BigButton label="Thử lại" icon="retry" tone={unwell ? 'paper' : 'primary'} height={Touch.parent} onPress={() => send(stage.answer)} />
+                <TextLink label="Để sau" color={Colors.textMuted} size={FontSize.sub} center onPress={close} />
+              </>
+            )}
+            {stage.name === 'done' && (
+              <>
+                {callButtons}
+                <BigButton label="Xong" icon="check" tone={unwell ? 'paper' : 'primary'} height={Touch.parent} onPress={close} />
+              </>
+            )}
+          </>
+        }>
+        <SonAvatar size={short ? 88 : 190} mood={stage.name === 'sending' ? 'thinking' : 'idle'} seed={3} />
         {stage.name === 'ask' && (
-          <Txt size={FontSize.title} weight="bold" center>
+          <Txt size={short ? FontSize.heading : FontSize.title} weight="bold" center>
             Hôm nay {t.parent} thấy thế nào?
           </Txt>
         )}
@@ -96,37 +125,11 @@ export default function CheckinScreen() {
             Chưa gửi được. {t.Parent} bấm Thử lại nhé.
           </Txt>
         )}
-      </View>
-
-      <View style={styles.buttons}>
-        {stage.name === 'ask' && (
-          <>
-            <BigButton label="Khoẻ" icon="checkCircle" height={Touch.parentMain} fontSize={34} onPress={() => send('good')} />
-            <BigButton label="Hơi mệt" icon="heart" tone="soft" height={Touch.parentMain} fontSize={30} onPress={() => send('tired')} />
-            <BigButton label="Không khoẻ" icon="warning" tone="coral" height={Touch.parentMain} fontSize={30} onPress={() => send('unwell')} />
-            <TextLink label="Để sau" color={Colors.textMuted} size={FontSize.sub} center onPress={close} />
-          </>
-        )}
-        {stage.name === 'failed' && (
-          <>
-            {callButtons}
-            <BigButton label="Thử lại" icon="retry" tone={unwell ? 'paper' : 'primary'} height={Touch.parent} onPress={() => send(stage.answer)} />
-            <TextLink label="Để sau" color={Colors.textMuted} size={FontSize.sub} center onPress={close} />
-          </>
-        )}
-        {stage.name === 'done' && (
-          <>
-            {callButtons}
-            <BigButton label="Xong" icon="check" tone={unwell ? 'paper' : 'primary'} height={Touch.parent} onPress={close} />
-          </>
-        )}
-      </View>
+      </StageLayout>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.bg, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three },
-  top: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.three },
-  buttons: { gap: Spacing.three },
 });

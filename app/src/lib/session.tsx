@@ -5,7 +5,6 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { AppState } from 'react-native';
 
 import { ApiError, getMe, setAuthToken, setUnauthorizedHandler } from '@/lib/api';
-import { clearLastReply } from '@/lib/last-reply';
 import { bloodPressureStore } from '@/lib/blood-pressure';
 import { clearCheckins } from '@/lib/checkins';
 import { clearFamilyInfo } from '@/lib/family-info';
@@ -13,6 +12,7 @@ import { medicationStore } from '@/lib/medications';
 import { clearPressureOutbox } from '@/lib/pressure-outbox';
 import { clearNoteCache } from '@/lib/notes';
 import { clearLocalNotifications } from '@/lib/notifications';
+import { clearReplies } from '@/lib/recent-replies';
 import { clearScamLesson } from '@/lib/scam-lesson';
 import { clearSentReplies } from '@/lib/sent-replies';
 import { DEFAULT_FAMILY_SETTINGS } from '@/lib/settings';
@@ -88,7 +88,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setAuthToken(null);
     stopSpeaking();
     configureSpeech({ voice: 'device', rate: DEFAULT_FAMILY_SETTINGS.speech_rate });
-    clearLastReply();
+    clearReplies();
     medicationStore.clear();
     clearFamilyInfo();
     clearCheckins();

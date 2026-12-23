@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import { SonAvatar } from '@/components/art/framed-avatar';
+import { StageLayout } from '@/components/parent/stage-layout';
 import { BigButton, Txt } from '@/components/ui';
-import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
+import { Colors, FontSize, Touch } from '@/constants/theme';
+import { useShortScreen } from '@/hooks/use-short-screen';
 import { useTitles } from '@/hooks/use-titles';
 import { say, stopSpeaking } from '@/lib/speak';
 
@@ -13,6 +14,7 @@ import { say, stopSpeaking } from '@/lib/speak';
  */
 export function NotifyIntro({ onAllow, onLater }: { onAllow: () => void; onLater: () => void }) {
   const t = useTitles();
+  const short = useShortScreen();
 
   useEffect(() => {
     const timer = setTimeout(
@@ -23,46 +25,40 @@ export function NotifyIntro({ onAllow, onLater }: { onAllow: () => void; onLater
   }, [t.Parent, t.child, t.parent]);
 
   return (
-    <View style={styles.root}>
-      <View style={styles.top}>
-        <SonAvatar size={170} />
-        <Txt size={FontSize.title} weight="bold" center>
-          Cho máy báo tin
-        </Txt>
-        <Txt size={FontSize.parentLarge} center>
-          Khi {t.child} trả lời, hoặc đến giờ uống thuốc, máy sẽ kêu và hiện lời nhắc cho {t.parent}.
-        </Txt>
-        <Txt size={FontSize.parentBody} color={Colors.textMuted} center>
-          Khi máy hỏi, {t.parent} bấm “Cho phép” nhé.
-        </Txt>
-      </View>
-      <View style={styles.buttons}>
-        <BigButton
-          label="Đồng ý"
-          icon="bell"
-          height={Touch.parentMain}
-          fontSize={30}
-          onPress={() => {
-            stopSpeaking();
-            onAllow();
-          }}
-        />
-        <BigButton
-          label="Để sau"
-          tone="paper"
-          height={Touch.parent}
-          onPress={() => {
-            stopSpeaking();
-            onLater();
-          }}
-        />
-      </View>
-    </View>
+    <StageLayout
+      buttons={
+        <>
+          <BigButton
+            label="Đồng ý"
+            icon="bell"
+            height={Touch.parentMain}
+            fontSize={30}
+            onPress={() => {
+              stopSpeaking();
+              onAllow();
+            }}
+          />
+          <BigButton
+            label="Để sau"
+            tone="paper"
+            height={Touch.parent}
+            onPress={() => {
+              stopSpeaking();
+              onLater();
+            }}
+          />
+        </>
+      }>
+      <SonAvatar size={short ? 88 : 170} />
+      <Txt size={FontSize.title} weight="bold" center>
+        Cho máy báo tin
+      </Txt>
+      <Txt size={FontSize.parentLarge} center>
+        Khi {t.child} trả lời, hoặc đến giờ uống thuốc, máy sẽ kêu và hiện lời nhắc cho {t.parent}.
+      </Txt>
+      <Txt size={FontSize.parentBody} color={Colors.textMuted} center>
+        Khi máy hỏi, {t.parent} bấm “Cho phép” nhé.
+      </Txt>
+    </StageLayout>
   );
 }
-
-const styles = StyleSheet.create({
-  root: { flex: 1, justifyContent: 'space-between', gap: Spacing.three },
-  top: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.three },
-  buttons: { gap: Spacing.three },
-});

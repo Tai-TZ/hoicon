@@ -70,6 +70,9 @@ export const Touch = {
   parentMain: 96,
 } as const;
 
+/** Máy thấp hơn mức này (iPhone SE, máy mini cũ) thì màn hình bố mẹ thu bớt phần trang trí để các nút vẫn hiện đủ. */
+export const SHORT_SCREEN = 700;
+
 export const Radius = { card: 28, field: 16, button: 999, pill: 999 } as const;
 
 /** Khung mềm theo bản mẫu đã chốt: viền mảnh màu giấy sẫm, bo tròn, không bóng. */

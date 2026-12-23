@@ -1,7 +1,7 @@
 import { noteAudioSource, replyAudioSource } from '@/lib/api';
 import type { Titles } from '@/lib/honorific';
 import { clock, spokenTime } from '@/lib/format';
-import { spokenReply } from '@/lib/last-reply';
+import { spokenReply } from '@/lib/recent-replies';
 import { quietUntil } from '@/lib/ladder';
 import type { Utterance } from '@/lib/speak';
 import type { AskEvent, FamilySettings, Note, Reply } from '@/types/api';

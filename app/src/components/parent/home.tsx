@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { BlobIcon } from '@/components/art/blob-icon';
@@ -6,23 +6,22 @@ import { SonAvatar } from '@/components/art/framed-avatar';
 import { CallRow } from '@/components/parent/call-tiles';
 import { ScrollWithHint } from '@/components/scroll-with-hint';
 import { BigButton, Card, Icon, Txt, useGuardedPress, useTextScale } from '@/components/ui';
-import { VoiceLabel } from '@/components/voice-label';
 import type { IconName } from '@/constants/icons';
 import { Colors, FontSize, Radius, Spacing, Touch } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
+import { useShortScreen } from '@/hooks/use-short-screen';
 import { useStore } from '@/hooks/use-store';
 import { useTitles } from '@/hooks/use-titles';
 import { quickCallees } from '@/lib/callees';
 import { appointmentStore, contactStore } from '@/lib/family-info';
 import { clock, dayLabel, weekdayLabel } from '@/lib/format';
-import { lastReplyStore, spokenReply } from '@/lib/last-reply';
 import { lunarLabel } from '@/lib/lunar';
 import { medicationStore } from '@/lib/medications';
+import { loadRecentReplies, openReplies, recentReplyStore, spokenReply, stillRecent } from '@/lib/recent-replies';
 import { lessonDoneStore, scamLessonStore } from '@/lib/scam-lesson';
 import { useSession } from '@/lib/session';
-import { say, speak, type SpokenVoice } from '@/lib/speak';
+import { say } from '@/lib/speak';
 import { type NextThing, nextThing } from '@/lib/today';
-import { replyUtterance } from '@/lib/utterances';
 import { vietnamNow } from '@/lib/vn-time';
 
 // Chỉ chào bằng giọng nói một lần mỗi lần mở app, không lặp lại khi quay về màn hình chính.
@@ -56,18 +55,17 @@ export function ParentHome({
   const t = useTitles();
   const { family } = useSession();
   const proposal = family?.voice_proposal ?? null;
-  const lastReply = useStore(lastReplyStore);
   const meds = useStore(medicationStore);
   const contacts = useStore(contactStore);
   const appointments = useStore(appointmentStore);
   const lesson = useStore(scamLessonStore);
   const lessonDone = useStore(lessonDoneStore);
   const now = useNow();
+  const replies = stillRecent(useStore(recentReplyStore), now);
+  const lastReply = replies.length ? replies[0] : null;
   const { height, fontScale } = useWindowDimensions();
   // Chữ con đặt nhân với chữ hệ thống (`Txt` chỉ cho phóng thêm tới 1,15).
   const largeText = useTextScale() * Math.min(fontScale, 1.15) > 1.2;
-  // Giọng vừa đọc lại lời con nhắn (nhãn "Giọng con do máy tạo" khi cần).
-  const [replyVoice, setReplyVoice] = useState<SpokenVoice | null>(null);
 
   const callees = quickCallees(t, contacts);
   const next = nextThing(now, { appointments, meds, lesson, lessonDone });
@@ -75,7 +73,12 @@ export function ParentHome({
   // Có lời con nhắn hoặc chữ đặt to thì thu phần chào lại để các nút vẫn nằm trọn một màn hình. Máy nhỏ hoặc chữ cỡ lớn
   // vẫn không vừa thì trang cuộn được và hiện "Còn nữa", không đè lên nút.
   const compact = lastReply !== null || largeText;
-  const avatarSize = compact ? 72 : Math.min(150, Math.max(96, height * 0.17));
+  const short = useShortScreen();
+  const avatarSize = compact ? (short ? 56 : 72) : Math.min(150, Math.max(96, height * 0.17));
+
+  useEffect(() => {
+    void loadRecentReplies();
+  }, []);
 
   useEffect(() => {
     if (greeted) return;
@@ -104,25 +107,24 @@ export function ParentHome({
       </View>
 
       {lastReply && (
-        // Lời con nhắn gần nhất: bố mẹ lỡ đóng thẻ hoặc chưa nghe kịp vẫn xem lại được.
+        // Lời con nhắn gần đây: bố mẹ lỡ đóng thẻ hoặc chưa nghe kịp vẫn mở lại được, đọc đủ cả lời dài.
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${spokenReply(lastReply, t)}. Bấm để nghe lại`}
-          onPress={() => speak(replyUtterance(lastReply, t), { onVoice: setReplyVoice })}>
+          accessibilityLabel={`${spokenReply(lastReply, t)}. ${replies.length > 1 ? `Bấm để xem ${replies.length} lời nhắn` : 'Bấm để nghe lại'}`}
+          onPress={() => openReplies(replies)}>
           <Card color={Colors.primarySoft} style={styles.replyCard}>
             <View style={styles.hint}>
               <Txt size={FontSize.sub} weight="semibold" color={Colors.primary} style={styles.flex}>
-                {t.Child} nhắn lúc {clock(lastReply.at)}
+                {t.Child} nhắn {clock(lastReply.at)}
               </Txt>
               <Icon name="speaker" size={22} color={Colors.primary} />
               <Txt size={FontSize.sub} weight="semibold" color={Colors.primary}>
-                Nghe lại
+                {replies.length > 1 ? `Xem ${replies.length} tin` : 'Nghe lại'}
               </Txt>
             </View>
-            <Txt size={FontSize.parentLarge} weight="bold" numberOfLines={3}>
+            <Txt size={short ? FontSize.parentBody : FontSize.parentLarge} weight="bold" numberOfLines={2}>
               {lastReply.text ? `“${lastReply.text}”` : `Lời nhắn thoại của ${t.child}`}
             </Txt>
-            <VoiceLabel voice={replyVoice} t={t} />
           </Card>
         </Pressable>
       )}

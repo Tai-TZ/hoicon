@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ParentHome } from '@/components/parent/home';
@@ -9,10 +9,12 @@ import { ListenView } from '@/components/parent/listen';
 import { NotifyIntro } from '@/components/parent/notify-intro';
 import { ProcessingView } from '@/components/parent/processing';
 import { ResultView } from '@/components/parent/result';
+import { StageLayout } from '@/components/parent/stage-layout';
 import { SonAvatar } from '@/components/art/framed-avatar';
 import { BigButton, Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
 import { useNotificationPermission } from '@/hooks/use-notification-permission';
+import { useShortScreen } from '@/hooks/use-short-screen';
 import { useTitles } from '@/hooks/use-titles';
 import { ApiError, ask } from '@/lib/api';
 import type { Titles } from '@/lib/honorific';
@@ -202,9 +204,20 @@ function ErrorView({
 }) {
   const text = problemText(stage.problem, t, stage.retryAfter);
   const question = stage.question;
+  const short = useShortScreen();
   return (
-    <View style={styles.error}>
-      <SonAvatar size={140} />
+    <StageLayout
+      buttons={
+        <>
+          {question && <BigButton label="Thử lại" icon="retry" height={short ? 84 : 110} fontSize={30} onPress={() => onRetry(question)} />}
+          {stage.problem === 'camera' && (
+            <BigButton label="Mở Cài đặt" icon="camera" height={Touch.parentMain} onPress={() => Linking.openSettings().catch(() => undefined)} />
+          )}
+          {onCall && <BigButton label={`Gọi ${t.child}`} icon="phone" tone="paper" height={84} onPress={onCall} />}
+          <BigButton label="Về màn hình chính" tone="paper" height={Touch.parent} onPress={onHome} />
+        </>
+      }>
+      <SonAvatar size={short ? 88 : 140} />
       <Txt size={FontSize.heading} weight="bold" center>
         {text.title}
       </Txt>
@@ -216,20 +229,10 @@ function ErrorView({
           {stage.detail}
         </Txt>
       )}
-      <View style={styles.errorButtons}>
-        {question && <BigButton label="Thử lại" icon="retry" height={110} fontSize={30} onPress={() => onRetry(question)} />}
-        {stage.problem === 'camera' && (
-          <BigButton label="Mở Cài đặt" icon="camera" height={Touch.parentMain} onPress={() => Linking.openSettings().catch(() => undefined)} />
-        )}
-        {onCall && <BigButton label={`Gọi ${t.child}`} icon="phone" tone="paper" height={84} onPress={onCall} />}
-        <BigButton label="Về màn hình chính" tone="paper" height={Touch.parent} onPress={onHome} />
-      </View>
-    </View>
+    </StageLayout>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.bg, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three },
-  error: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.three },
-  errorButtons: { alignSelf: 'stretch', gap: Spacing.three, marginTop: Spacing.three },
 });

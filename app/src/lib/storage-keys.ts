@@ -6,7 +6,8 @@ export const StorageKeys = {
   me: 'hoicon.me',
   /** id câu trả lời cuối cùng máy bố mẹ đã nhận. */
   replyCursor: 'hoicon.replyCursor.v2',
-  lastReply: 'hoicon.lastReply',
+  /** Vài lời con nhắn gần đây, mới nhất đứng đầu. */
+  recentReplies: 'hoicon.recentReplies',
   /** Câu người con đã trả lời cho từng cảnh báo (chỉ lưu trên máy con). */
   sentReplies: 'hoicon.sentReplies',
   medications: 'hoicon.medications',
@@ -28,4 +29,4 @@ export const StorageKeys = {
 } as const;
 
 /** Khoá của bản demo cũ (chọn vai bằng nút), xoá khi gặp. */
-export const LEGACY_KEYS = ['hoicon.role', 'hoicon.replyCursor'];
+export const LEGACY_KEYS = ['hoicon.role', 'hoicon.replyCursor', 'hoicon.lastReply'];
