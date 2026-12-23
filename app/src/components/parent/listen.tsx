@@ -1,11 +1,12 @@
 import * as Haptics from 'expo-haptics';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Linking, Platform, StyleSheet, TextInput, View } from 'react-native';
 
 import { SonAvatar } from '@/components/art/framed-avatar';
 import { BigButton, Txt, useTextScale } from '@/components/ui';
 import { Colors, Fonts, FontSize, Spacing } from '@/constants/theme';
+import { useShortScreen } from '@/hooks/use-short-screen';
 import { useTitles } from '@/hooks/use-titles';
 import { stopSpeaking } from '@/lib/speak';
 
@@ -17,10 +18,15 @@ export function ListenView({ onSend, onCancel }: { onSend: (text: string) => voi
   const t = useTitles();
   // Ô chữ không dùng Txt nên tự nhân cỡ chữ con chọn cho máy bố mẹ.
   const scale = useTextScale();
+  const short = useShortScreen();
   const [transcript, setTranscript] = useState('');
   const [listening, setListening] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Bố mẹ từng bấm "Không cho phép": máy không hỏi lại nữa, phải bật trong Cài đặt.
+  const [blocked, setBlocked] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // Bàn phím đang mở: bỏ bớt hình và nút phụ để chữ và nút Gửi vẫn nằm trên bàn phím.
+  const [typing, setTyping] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
   // Đã chạm vào ô chữ để sửa: không tự gửi nữa, chờ bấm Gửi.
   const edited = useRef(false);
@@ -33,7 +39,13 @@ export function ListenView({ onSend, onCancel }: { onSend: (text: string) => voi
       .then((permission) => {
         if (cancelled) return;
         if (!permission.granted) {
-          setProblem(`Máy chưa cho ${t.child} nghe. ${t.Parent} nhờ ${t.child} bật micro nhé.`);
+          const canAsk = permission.canAskAgain;
+          setBlocked(!canAsk);
+          setProblem(
+            canAsk
+              ? `Máy chưa cho ${t.child} nghe. ${t.Parent} bấm Nói lại rồi bấm Cho phép nhé.`
+              : `Máy chưa cho ${t.child} nghe. ${t.Parent} bấm Mở Cài đặt, bật Micrô và Nhận dạng giọng nói nhé.`,
+          );
           return;
         }
         ExpoSpeechRecognitionModule.start({
@@ -111,6 +123,7 @@ export function ListenView({ onSend, onCancel }: { onSend: (text: string) => voi
         : (problem ?? `${t.Parent} bấm Nói lại để nói nhé`);
 
   const restart = () => {
+    Keyboard.dismiss();
     edited.current = false;
     heard.current = '';
     setCountdown(null);
@@ -119,14 +132,24 @@ export function ListenView({ onSend, onCancel }: { onSend: (text: string) => voi
     setAttempt((n) => n + 1);
   };
 
+  const send = () => {
+    if (!text) return;
+    setCountdown(null);
+    ExpoSpeechRecognitionModule.abort();
+    onSend(text);
+  };
+
+  // Máy nhỏ mà bàn phím đang mở thì chỉ đủ chỗ cho một nút: có chữ là Gửi, chưa có là Quay lại.
+  const oneButton = typing && short;
+
   return (
-    <View style={styles.root}>
+    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Spacing.two}>
       {/* Theo bản mẫu: dòng trạng thái nhỏ, nhân vật ở giữa, lời bố mẹ nói hiện to bên dưới, không khung. */}
       <View style={styles.top}>
-        <Txt size={FontSize.parentBody} color={Colors.hint} center>
+        <Txt size={FontSize.parentBody} color={Colors.textMuted} center>
           {status}
         </Txt>
-        <SonAvatar size={240} mood={listening ? 'listening' : 'idle'} />
+        {!typing && <SonAvatar size={short ? 120 : 240} mood={listening ? 'listening' : 'idle'} />}
       </View>
 
       <TextInput
@@ -136,10 +159,16 @@ export function ListenView({ onSend, onCancel }: { onSend: (text: string) => voi
           setTranscript(value);
         }}
         onFocus={() => {
+          setTyping(true);
           stopAutoSend();
           ExpoSpeechRecognitionModule.stop();
         }}
+        onBlur={() => setTyping(false)}
         multiline
+        // Phím xuống dòng thành phím Gửi: câu hỏi ngắn, không cần xuống dòng.
+        submitBehavior="submit"
+        returnKeyType="send"
+        onSubmitEditing={send}
         maxFontSizeMultiplier={1.15}
         placeholder={listening ? `${t.Parent} cứ nói, nói xong ${t.child} tự xem…` : `${t.Parent} cần hỏi gì cứ nói nhé`}
         placeholderTextColor={Colors.hint}
@@ -149,26 +178,24 @@ export function ListenView({ onSend, onCancel }: { onSend: (text: string) => voi
       <View style={styles.buttons}>
         {/* Chưa có chữ thì không hiện nút Gửi: ít nút hơn, đỡ phải chọn. */}
         {text ? (
-          <BigButton
-            label={countdown !== null ? 'Gửi ngay' : 'Gửi'}
-            icon="send"
-            height={100}
-            fontSize={32}
-            onPress={() => {
-              setCountdown(null);
-              ExpoSpeechRecognitionModule.abort();
-              onSend(text);
-            }}
-          />
+          <BigButton label={countdown !== null ? 'Gửi ngay' : 'Gửi'} icon="send" height={100} fontSize={32} onPress={send} />
         ) : (
-          !listening && <BigButton label="Nói lại" icon="mic" tone="coral" height={100} fontSize={32} onPress={restart} />
+          !listening &&
+          !oneButton &&
+          (blocked ? (
+            <BigButton label="Mở Cài đặt" icon="mic" tone="coral" height={100} fontSize={32} onPress={() => Linking.openSettings().catch(() => undefined)} />
+          ) : (
+            <BigButton label="Nói lại" icon="mic" tone="coral" height={100} fontSize={32} onPress={restart} />
+          ))
         )}
-        <View style={styles.row}>
-          {!!text && <BigButton label="Nói lại" icon="mic" tone="coral" height={80} disabled={listening} style={styles.half} onPress={restart} />}
-          <BigButton label="Quay lại" tone="paper" height={80} style={styles.half} onPress={onCancel} />
-        </View>
+        {!(oneButton && text) && (
+          <View style={styles.row}>
+            {!!text && <BigButton label="Nói lại" icon="mic" tone="coral" height={80} disabled={listening} style={styles.half} onPress={restart} />}
+            <BigButton label="Quay lại" tone="paper" height={80} style={styles.half} onPress={onCancel} />
+          </View>
+        )}
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
