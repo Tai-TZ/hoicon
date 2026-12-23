@@ -18,6 +18,8 @@ export const StorageKeys = {
   checkinAskedDay: 'hoicon.checkinAskedDay',
   /** Các lần đo huyết áp gần đây của máy này. */
   bloodPressure: 'hoicon.bloodPressure',
+  /** Số đo huyết áp chưa gửi được vì mất mạng. */
+  pressureOutbox: 'hoicon.pressureOutbox',
   /** Bài "chiêu lừa tuần này" và tuần đã xem xong. */
   scamLesson: 'hoicon.scamLesson',
   scamLessonDone: 'hoicon.scamLessonDone',

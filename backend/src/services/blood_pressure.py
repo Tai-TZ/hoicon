@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.core.clock import VIETNAM
 from src.core.security import Cipher
 from src.db.models import AlertDelivery, BloodPressure, Family, Member
 from src.services.families import family_members, titles_for
@@ -30,6 +31,8 @@ AlertStage = Literal["first", "again", "symptoms"]
 
 # Hai lần rất cao trong khoảng này tính là một đợt: lần đầu báo "vừa đo", lần sau báo "đo lại vẫn cao", rồi thôi.
 EPISODE = timedelta(hours=1)
+# Báo chậm hơn lúc đo chừng này (máy bố mẹ mất mạng) thì nói rõ giờ đo, để con không tưởng là vừa đo.
+LATE = timedelta(minutes=10)
 
 
 class Reading(BaseModel):
@@ -109,8 +112,10 @@ async def record(
     request_id: str,
     cipher: Cipher,
     now: datetime,
+    measured_at: datetime | None = None,
 ) -> Entry:
     """Ghi một lần đo và commit. Gửi lại cùng `request_id` thì trả lần đã ghi, không báo con lần nữa."""
+    measured_at = measured_at or now
     if existing := await _sent_before(session, parent.id, request_id):
         return _open(existing, cipher) or Entry(existing, reading)
     row = BloodPressure(
@@ -118,14 +123,14 @@ async def record(
         member_id=parent.id,
         client_request_id=request_id,
         reading_enc=cipher.encrypt_text(reading.model_dump_json()),
-        measured_at=now,
+        measured_at=measured_at,
     )
     entry = Entry(row, reading)
     if entry.level == "very_high":
-        recent = await entries_since(session, family.id, now - EPISODE, cipher, parent.id)
+        recent = await entries_since(session, family.id, measured_at - EPISODE, cipher, parent.id)
         before = sum(e.level == "very_high" for e in recent)
         if before < 2:
-            await _alert(session, family, parent, "again" if before else "first")
+            await _alert(session, family, parent, "again" if before else "first", measured_at, now)
     session.add(row)
     try:
         await session.commit()
@@ -139,13 +144,15 @@ async def record(
     return entry
 
 
-async def report_symptoms(session: AsyncSession, family: Family, parent: Member, entry: Entry, cipher: Cipher) -> Entry:
+async def report_symptoms(
+    session: AsyncSession, family: Family, parent: Member, entry: Entry, cipher: Cipher, now: datetime
+) -> Entry:
     """Bố mẹ bấm "Có dấu hiệu": ghi vào lần đo và báo khẩn mọi người con. Bấm lại không báo thêm."""
     if entry.reading.symptoms:
         return entry
     reading = entry.reading.model_copy(update={"symptoms": True})
     entry.row.reading_enc = cipher.encrypt_text(reading.model_dump_json())
-    await _alert(session, family, parent, "symptoms")
+    await _alert(session, family, parent, "symptoms", entry.row.measured_at, now)
     await session.commit()
     return Entry(entry.row, reading)
 
@@ -167,11 +174,25 @@ def alert_text(stage: AlertStage, who: str, titles: Titles) -> tuple[str, str]:
     )
 
 
-async def _alert(session: AsyncSession, family: Family, parent: Member, stage: AlertStage) -> None:
+def late_note(measured_at: datetime, now: datetime) -> str:
+    """Câu nói rõ giờ đo khi tin tới muộn; rỗng khi tin tới ngay."""
+    if now - measured_at < LATE:
+        return ""
+    taken = measured_at.astimezone(VIETNAM)
+    day = "" if taken.date() == now.astimezone(VIETNAM).date() else f" ngày {taken.day}/{taken.month}"
+    return f" Lần đo này lúc {taken:%H:%M}{day}, tin tới muộn vì máy mất mạng."
+
+
+async def _alert(
+    session: AsyncSession, family: Family, parent: Member, stage: AlertStage, measured_at: datetime, now: datetime
+) -> None:
     members = await family_members(session, family.id)
     titles = titles_for(family, members)
     who = titles.Parent if parent.display_name == titles.parent else parent.display_name
     title, body = alert_text(stage, who, titles)
+    note = late_note(measured_at, now)
+    if note and stage == "first":
+        title = f"{who} đo huyết áp rất cao"
     session.add_all(
         AlertDelivery(
             family_id=family.id,
@@ -179,7 +200,7 @@ async def _alert(session: AsyncSession, family: Family, parent: Member, stage: A
             channel="push",
             kind="blood_pressure",
             title=title,
-            body=body,
+            body=body + note,
             data={"type": "blood_pressure", "member_id": parent.id, "stage": stage},
             urgent=True,
         )

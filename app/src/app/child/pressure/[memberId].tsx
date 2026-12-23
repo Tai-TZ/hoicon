@@ -12,7 +12,7 @@ import { useTitles } from '@/hooks/use-titles';
 import { deleteBloodPressure, errorMessage, listBloodPressures } from '@/lib/api';
 import { BLOOD_PRESSURE_DAYS, LEVEL_LABEL } from '@/lib/blood-pressure';
 import { confirm } from '@/lib/confirm';
-import { when } from '@/lib/format';
+import { clock, fullDate, when } from '@/lib/format';
 import type { BloodPressureEntry, BloodPressureLevel } from '@/types/api';
 
 const LEVEL_COLOR: Record<BloodPressureLevel, string> = {
@@ -51,7 +51,8 @@ export default function PressureScreen() {
 
   const share = () => {
     const lines = (entries ?? []).map(
-      (e) => `${when(e.measured_at)}: ${numbers(e)}${e.reading.pulse !== null ? `, nhịp tim ${e.reading.pulse}` : ''}`,
+      // Ghi đủ ngày: bác sĩ có thể mở vào hôm khác, "hôm nay" sẽ thành sai.
+      (e) => `${fullDate(e.measured_at)} ${clock(e.measured_at)}: ${numbers(e)}${e.reading.pulse !== null ? `, nhịp tim ${e.reading.pulse}` : ''}${e.reading.symptoms ? ', có dấu hiệu nguy hiểm' : ''}`,
     );
     Share.share({ message: [`Huyết áp đo ở nhà của ${name}, ${BLOOD_PRESSURE_DAYS} ngày qua`, ...lines].join('\n') }).catch(() => undefined);
   };

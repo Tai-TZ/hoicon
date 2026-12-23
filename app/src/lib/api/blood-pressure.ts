@@ -1,11 +1,11 @@
 import { request } from '@/lib/api/client';
 import type { BloodPressureEntry, BloodPressureReading } from '@/types/api';
 
-/** Ghi một lần đo của chính bố mẹ trên máy này. Gửi lại cùng `requestId` không ghi trùng. */
-export function addBloodPressure(reading: BloodPressureReading, requestId: string): Promise<BloodPressureEntry> {
+/** Ghi một lần đo của chính bố mẹ trên máy này, đo cách đây `secondsAgo` giây. Gửi lại cùng `requestId` không ghi trùng. */
+export function addBloodPressure(reading: BloodPressureReading, requestId: string, secondsAgo: number): Promise<BloodPressureEntry> {
   return request<BloodPressureEntry>('/blood-pressure', {
     method: 'POST',
-    body: { reading, client_request_id: requestId },
+    body: { reading, client_request_id: requestId, seconds_ago: secondsAgo },
   });
 }
 

@@ -14,6 +14,7 @@ import { loadFamilyInfo, syncContacts, syncProfile } from '@/lib/family-info';
 import { medicationStore } from '@/lib/medications';
 import { syncNotes } from '@/lib/notes';
 import { TAKEN_ACTION } from '@/lib/notifications';
+import { flushPressureOutbox } from '@/lib/pressure-outbox';
 import { configureCheckinReminder, refreshReminders } from '@/lib/reminders';
 import { checkRepliesNow } from '@/lib/reply-feed';
 import { loadScamLesson, syncScamLesson } from '@/lib/scam-lesson';
@@ -56,6 +57,7 @@ export default function ParentLayout() {
       syncNotes().catch(() => undefined);
       syncContacts().catch(() => undefined);
       syncScamLesson().catch(() => undefined);
+      void flushPressureOutbox();
       if (memberId) syncProfile(memberId).catch(() => undefined);
     };
     sync();

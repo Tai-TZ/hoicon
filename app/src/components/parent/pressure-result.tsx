@@ -5,15 +5,15 @@ import { StyleSheet, View } from 'react-native';
 import { ScrollWithHint } from '@/components/scroll-with-hint';
 import { BigButton, Card, Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
+import { useStore } from '@/hooks/use-store';
 import { useTitles } from '@/hooks/use-titles';
-import { reportBloodPressureSymptoms } from '@/lib/api';
-import { levelOf, type Measurement } from '@/lib/blood-pressure';
+import { levelOf } from '@/lib/blood-pressure';
 import type { Titles } from '@/lib/honorific';
+import { type PendingReading, pressureOutbox, queueSymptoms } from '@/lib/pressure-outbox';
 import { call, say } from '@/lib/speak';
-import type { BloodPressureLevel } from '@/types/api';
+import type { BloodPressureLevel, BloodPressureReading } from '@/types/api';
 
 const EMERGENCY_NUMBER = '115';
-const REPORT_RETRY_MS = 5000;
 
 /** Nói số vừa đo thuộc khoảng nào và nên làm gì; không chẩn đoán, không nói gì về đổi thuốc. */
 function advice(level: BloodPressureLevel, t: Titles): { title: string; body: string } {
@@ -47,25 +47,24 @@ function followUp(symptoms: boolean, t: Titles): string {
 
 /** Kết quả một lần đo. Mức tính ngay trên máy, nên mất mạng vẫn hỏi dấu hiệu nguy hiểm và có nút gọi 115. */
 export function PressureResult({
-  measured,
-  onRetry,
+  requestId,
+  reading,
   onAgain,
   onDone,
 }: {
-  measured: Measurement;
-  onRetry: () => void;
+  requestId: string;
+  reading: BloodPressureReading;
   onAgain: () => void;
   onDone: () => void;
 }) {
   const t = useTitles();
-  const { reading, status, entryId } = measured;
+  // Còn trong hàng chờ là chưa gửi xong.
+  const pending = useStore(pressureOutbox).find((item) => item.requestId === requestId);
   const level = levelOf(reading);
   const urgent = level === 'very_high';
   const { title, body } = advice(level, t);
   // Chỉ hỏi khi số rất cao: null là chưa trả lời.
   const [symptoms, setSymptoms] = useState<boolean | null>(null);
-  const [reported, setReported] = useState(false);
-  const [attempt, setAttempt] = useState(0);
   const phone = t.childPhone;
 
   useEffect(() => {
@@ -73,20 +72,9 @@ export function PressureResult({
     say(`${reading.systolic} trên ${reading.diastolic}. ${title}. ${body}`);
   }, [reading.systolic, reading.diastolic, title, body, urgent]);
 
-  // Có dấu hiệu mà lần đo chưa gửi được thì chờ, gửi được là báo con ngay.
-  useEffect(() => {
-    if (!symptoms || !entryId || reported) return;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    reportBloodPressureSymptoms(entryId)
-      .then(() => setReported(true))
-      .catch(() => {
-        retry = setTimeout(() => setAttempt((n) => n + 1), REPORT_RETRY_MS);
-      });
-    return () => clearTimeout(retry);
-  }, [symptoms, entryId, reported, attempt]);
-
   const answer = (has: boolean) => {
     setSymptoms(has);
+    if (has) void queueSymptoms(requestId, reading);
     say(followUp(has, t));
   };
 
@@ -113,11 +101,10 @@ export function PressureResult({
             {text}
           </Txt>
         </Card>
-        <SaveNote status={status} t={t} reported={reported} />
+        <SaveNote pending={pending} symptoms={symptoms === true} t={t} />
       </ScrollWithHint>
 
       <View style={styles.buttons}>
-        {status === 'failed' && <BigButton label={`Gửi lại cho ${t.child}`} icon="retry" tone="coral" height={Touch.parent} onPress={onRetry} />}
         {urgent && symptoms === null ? (
           <View style={styles.row}>
             <BigButton label="Có" icon="warning" tone="danger" height={Touch.parentMain} fontSize={30} style={styles.flex} onPress={() => answer(true)} />
@@ -142,15 +129,23 @@ export function PressureResult({
   );
 }
 
-function SaveNote({ status, reported, t }: { status: Measurement['status']; reported: boolean; t: Titles }) {
-  const text = reported
-    ? `Đã báo ${t.child} là ${t.parent} không khoẻ.`
-    : { sending: 'Đang ghi vào sổ…', saved: `Đã ghi vào sổ, ${t.child} xem được.`, failed: `Chưa gửi được cho ${t.child}, mạng đang trục trặc.` }[status];
+function SaveNote({ pending, symptoms, t }: { pending: PendingReading | undefined; symptoms: boolean; t: Titles }) {
+  const failed = pending?.failed ?? false;
   return (
-    <Txt size={FontSize.sub} color={status === 'failed' ? Colors.dangerText : Colors.textMuted} center>
-      {text}
+    <Txt size={FontSize.sub} color={failed ? Colors.dangerText : Colors.textMuted} center>
+      {saveNote(pending, symptoms, t)}
     </Txt>
   );
+}
+
+function saveNote(pending: PendingReading | undefined, symptoms: boolean, t: Titles): string {
+  if (pending?.failed) {
+    return symptoms
+      ? `Mất mạng nên chưa báo được cho ${t.child}. ${t.Parent} gọi điện ngay nhé.`
+      : `Đã ghi trên máy này. Có mạng máy sẽ tự gửi cho ${t.child}.`;
+  }
+  if (symptoms) return pending ? `Đang báo cho ${t.child}…` : `Đã báo ${t.child} là ${t.parent} không khoẻ.`;
+  return pending && !pending.entryId ? 'Đang ghi vào sổ…' : `Đã ghi vào sổ, ${t.child} xem được.`;
 }
 
 const styles = StyleSheet.create({

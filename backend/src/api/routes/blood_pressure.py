@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.deps import AuthDep, ContainerDep, SessionDep, limit_auth
@@ -17,6 +17,7 @@ from src.services.families import Auth
 
 router = APIRouter(prefix="/blood-pressure", tags=["huyết áp"])
 NOT_FOUND = "Không thấy lần đo này."
+MAX_DELAY_SECONDS = 30 * 24 * 3600
 
 
 class EntryIn(BaseModel):
@@ -24,6 +25,8 @@ class EntryIn(BaseModel):
     # Máy bố mẹ: bỏ trống. Người con nhập hộ thì phải nói rõ đo cho ai.
     member_id: Id | None = None
     client_request_id: Annotated[str, StringConstraints(min_length=8, max_length=64)]
+    # Máy mất mạng thì gửi sau: đo cách đây bao nhiêu giây. Không nhận giờ của máy vì đồng hồ máy có thể sai.
+    seconds_ago: Annotated[int, Field(ge=0, le=MAX_DELAY_SECONDS)] = 0
 
 
 class EntryOut(BaseModel):
@@ -72,8 +75,10 @@ async def add(body: EntryIn, auth: AuthDep, session: SessionDep, container: Cont
     parent = await _parent(session, auth, body.member_id)
     # Dấu hiệu nguy hiểm chỉ ghi qua /symptoms, để lúc nào cũng báo con.
     reading = body.reading.model_copy(update={"symptoms": False})
+    now = utcnow()
+    measured_at = now - timedelta(seconds=body.seconds_ago)
     entry = await blood_pressure.record(
-        session, auth.family, parent, reading, body.client_request_id, container.cipher, utcnow()
+        session, auth.family, parent, reading, body.client_request_id, container.cipher, now, measured_at
     )
     container.dispatcher.wake()
     return EntryOut.of(entry)
@@ -99,7 +104,7 @@ async def symptoms(entry_id: str, auth: AuthDep, session: SessionDep, container:
     if auth.is_child:
         raise HTTPException(status_code=403, detail="Việc này chỉ bấm trên máy của bố mẹ.")
     entry = await _entry(session, auth, container, entry_id)
-    entry = await blood_pressure.report_symptoms(session, auth.family, auth.member, entry, container.cipher)
+    entry = await blood_pressure.report_symptoms(session, auth.family, auth.member, entry, container.cipher, utcnow())
     container.dispatcher.wake()
     return EntryOut.of(entry)
 

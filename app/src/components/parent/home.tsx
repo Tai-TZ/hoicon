@@ -5,7 +5,7 @@ import { BlobIcon } from '@/components/art/blob-icon';
 import { SonAvatar } from '@/components/art/framed-avatar';
 import { CallRow } from '@/components/parent/call-tiles';
 import { ScrollWithHint } from '@/components/scroll-with-hint';
-import { BigButton, Card, Icon, Txt, useGuardedPress } from '@/components/ui';
+import { BigButton, Card, Icon, Txt, useGuardedPress, useTextScale } from '@/components/ui';
 import { VoiceLabel } from '@/components/voice-label';
 import type { IconName } from '@/constants/icons';
 import { Colors, FontSize, Radius, Spacing, Touch } from '@/constants/theme';
@@ -63,16 +63,18 @@ export function ParentHome({
   const lesson = useStore(scamLessonStore);
   const lessonDone = useStore(lessonDoneStore);
   const now = useNow();
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
+  // Chữ con đặt nhân với chữ hệ thống (`Txt` chỉ cho phóng thêm tới 1,15).
+  const largeText = useTextScale() * Math.min(fontScale, 1.15) > 1.2;
   // Giọng vừa đọc lại lời con nhắn (nhãn "Giọng con do máy tạo" khi cần).
   const [replyVoice, setReplyVoice] = useState<SpokenVoice | null>(null);
 
   const callees = quickCallees(t, contacts);
   const next = nextThing(now, { appointments, meds, lesson, lessonDone });
   const { day } = vietnamNow(now);
-  // Có lời con nhắn thì thu phần chào lại để các nút vẫn nằm trọn một màn hình. Máy nhỏ hoặc chữ cỡ lớn
+  // Có lời con nhắn hoặc chữ đặt to thì thu phần chào lại để các nút vẫn nằm trọn một màn hình. Máy nhỏ hoặc chữ cỡ lớn
   // vẫn không vừa thì trang cuộn được và hiện "Còn nữa", không đè lên nút.
-  const compact = lastReply !== null;
+  const compact = lastReply !== null || largeText;
   const avatarSize = compact ? 72 : Math.min(150, Math.max(96, height * 0.17));
 
   useEffect(() => {

@@ -1,10 +1,12 @@
 """Sổ huyết áp: xếp mức, mã hoá, báo con khi rất cao, và không lộ số ra ngoài gia đình hay trong thông báo."""
 
 import uuid
+from datetime import datetime, timedelta
 
 import pytest
 from sqlalchemy import select
 
+from src.core.clock import utcnow
 from src.db.models import AlertDelivery, BloodPressure
 from src.services import care
 from src.services.blood_pressure import Reading, level_of
@@ -125,3 +127,35 @@ async def test_digest_counts_readings_without_numbers(client, family):
     assert digest["blood_pressures"] == 1
     assert "đo huyết áp 1 lần" in digest["text"] and "128" not in digest["text"]
     assert care.Digest(day=None).blood_pressures == 0
+
+
+async def test_reading_sent_late_keeps_its_time_and_says_so(client, family, container):
+    entry = await measure(client, family.parent, 190, 110, seconds_ago=2 * 24 * 3600)
+    age = utcnow() - datetime.fromisoformat(entry["measured_at"])
+    assert timedelta(days=2) <= age < timedelta(days=2, minutes=1)
+    await client.post(f"{URL}/{entry['id']}/symptoms", headers=family.parent)
+    first, symptoms = await alerts(container)
+    assert "vừa đo" not in first.title
+    assert all("tin tới muộn vì máy mất mạng" in d.body and " ngày " in d.body for d in (first, symptoms))
+
+
+async def test_reading_sent_right_away_has_no_late_note(client, family, container):
+    await measure(client, family.parent, 190, 110, seconds_ago=30)
+    (sent,) = await alerts(container)
+    assert "vừa đo" in sent.title and "muộn" not in sent.body
+
+
+async def test_a_late_old_reading_does_not_count_as_the_same_episode(client, family, container):
+    await measure(client, family.parent, 190, 110, seconds_ago=5 * 3600)
+    await measure(client, family.parent, 190, 110)
+    assert [d.data["stage"] for d in await alerts(container)] == ["first", "first"]
+
+
+async def test_future_or_ancient_readings_are_refused(client, family):
+    for seconds in (-60, 31 * 24 * 3600):
+        body = {
+            "reading": {"systolic": 120, "diastolic": 80},
+            "client_request_id": uuid.uuid4().hex,
+            "seconds_ago": seconds,
+        }
+        assert (await client.post(URL, json=body, headers=family.parent)).status_code == 422

@@ -11,12 +11,17 @@ import { Colors, FontSize, Radius, Spacing, Touch } from '@/constants/theme';
 import { useBackHome } from '@/hooks/use-back-home';
 import { useStore } from '@/hooks/use-store';
 import { useTitles } from '@/hooks/use-titles';
-import { addBloodPressure } from '@/lib/api';
-import { bloodPressureStore, inRange, isComplete, type Measurement, type ReadingField, syncBloodPressures } from '@/lib/blood-pressure';
+import { bloodPressureStore, inRange, isComplete, type ReadingField, syncBloodPressures } from '@/lib/blood-pressure';
 import { clock, dayLabel } from '@/lib/format';
+import { pressureOutbox, queueReading } from '@/lib/pressure-outbox';
 import { say } from '@/lib/speak';
 import { uuid } from '@/lib/uuid';
 import type { BloodPressureReading } from '@/types/api';
+
+interface Measured {
+  requestId: string;
+  reading: BloodPressureReading;
+}
 
 type Digits = Record<ReadingField, string>;
 
@@ -37,10 +42,11 @@ export default function ParentPressureScreen() {
   const back = useBackHome();
   const { height } = useWindowDimensions();
   const entries = useStore(bloodPressureStore);
+  const waiting = useStore(pressureOutbox).length;
   const [digits, setDigits] = useState<Digits>(EMPTY);
   const [active, setActive] = useState<ReadingField>('systolic');
   const [problem, setProblem] = useState<string | null>(null);
-  const [measured, setMeasured] = useState<Measurement | null>(null);
+  const [measured, setMeasured] = useState<Measured | null>(null);
 
   useEffect(() => {
     bloodPressureStore.load();
@@ -79,16 +85,6 @@ export default function ParentPressureScreen() {
     setProblem(null);
   };
 
-  const send = (reading: BloodPressureReading, requestId: string) => {
-    setMeasured({ reading, requestId, entryId: null, status: 'sending' });
-    addBloodPressure(reading, requestId)
-      .then((entry) => {
-        setMeasured((m) => (m?.requestId === requestId ? { ...m, entryId: entry.id, status: 'saved' } : m));
-        bloodPressureStore.set([entry, ...(bloodPressureStore.get() ?? []).filter((e) => e.id !== entry.id)]);
-      })
-      .catch(() => setMeasured((m) => (m?.requestId === requestId ? { ...m, status: 'failed' } : m)));
-  };
-
   const submit = () => {
     const wrong = FIELDS.find((f) => !(f.key === 'pulse' && digits.pulse === '') && !inRange(f.key, digits[f.key]));
     const upsideDown = !wrong && Number(digits.systolic) <= Number(digits.diastolic);
@@ -100,10 +96,14 @@ export default function ParentPressureScreen() {
       say(text);
       return;
     }
-    send(
-      { systolic: Number(digits.systolic), diastolic: Number(digits.diastolic), pulse: digits.pulse ? Number(digits.pulse) : null },
-      uuid(),
-    );
+    const reading = {
+      systolic: Number(digits.systolic),
+      diastolic: Number(digits.diastolic),
+      pulse: digits.pulse ? Number(digits.pulse) : null,
+    };
+    const requestId = uuid();
+    setMeasured({ requestId, reading });
+    void queueReading(requestId, reading);
   };
 
   const measureAgain = () => {
@@ -115,12 +115,7 @@ export default function ParentPressureScreen() {
   if (measured) {
     return (
       <SafeAreaView style={styles.screen}>
-        <PressureResult
-          measured={measured}
-          onRetry={() => send(measured.reading, measured.requestId)}
-          onAgain={measureAgain}
-          onDone={back}
-        />
+        <PressureResult requestId={measured.requestId} reading={measured.reading} onAgain={measureAgain} onDone={back} />
       </SafeAreaView>
     );
   }
@@ -130,8 +125,9 @@ export default function ParentPressureScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollWithHint contentStyle={styles.form}>
-        <Txt size={FontSize.title} weight="bold">
-          Huyết áp
+        {/* Báo sai thay chỗ tiêu đề: thêm dòng ở giữa sẽ đẩy phím 0 ra khỏi màn hình khi chữ to. */}
+        <Txt size={problem ? FontSize.parentBody : FontSize.title} weight="bold" color={problem ? Colors.dangerText : Colors.text}>
+          {problem ?? 'Huyết áp'}
         </Txt>
         <View style={styles.fields}>
           {FIELDS.map((field) => (
@@ -151,13 +147,17 @@ export default function ParentPressureScreen() {
             </Pressable>
           ))}
         </View>
-        <Txt size={FontSize.sub} color={problem ? Colors.dangerText : Colors.textMuted} weight={problem ? 'bold' : 'regular'}>
-          {problem ??
-            (last
-              ? `Lần trước: ${last.reading.systolic}/${last.reading.diastolic}, ${dayLabel(last.measured_at).toLocaleLowerCase('vi')} lúc ${clock(last.measured_at)}`
-              : `${t.Parent} nhìn máy đo rồi bấm số vào đây.`)}
-        </Txt>
         <Keypad onDigit={press} onBackspace={erase} keyHeight={height < 760 ? 56 : 68} />
+        <Txt size={FontSize.sub} color={Colors.textMuted}>
+          {last
+            ? `Lần trước: ${last.reading.systolic}/${last.reading.diastolic}, ${dayLabel(last.measured_at).toLocaleLowerCase('vi')} lúc ${clock(last.measured_at)}`
+            : `${t.Parent} nhìn máy đo rồi bấm số vào đây.`}
+        </Txt>
+        {waiting > 0 && (
+          <Txt size={FontSize.sub} color={Colors.textMuted}>
+            {waiting} lần đo chưa gửi được, có mạng máy sẽ tự gửi cho {t.child}.
+          </Txt>
+        )}
         <TextLink label="Nghe cách đo cho đúng" size={FontSize.sub} center onPress={() => say(`${t.Parent} ${HOW_TO}.`)} />
       </ScrollWithHint>
       <View style={styles.row}>

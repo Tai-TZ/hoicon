@@ -35,14 +35,6 @@ export const LEVEL_LABEL: Record<BloodPressureLevel, string> = {
   low: 'Thấp',
 };
 
-/** Một lần đo đang ghi. `requestId` giữ nguyên khi gửi lại để không ghi trùng; `entryId` có khi máy chủ đã nhận. */
-export interface Measurement {
-  reading: BloodPressureReading;
-  requestId: string;
-  entryId: string | null;
-  status: 'sending' | 'saved' | 'failed';
-}
-
 export type ReadingField = 'systolic' | 'diastolic' | 'pulse';
 
 // Cùng khoảng với `Reading` ở máy chủ.

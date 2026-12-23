@@ -10,6 +10,7 @@ import { bloodPressureStore } from '@/lib/blood-pressure';
 import { clearCheckins } from '@/lib/checkins';
 import { clearFamilyInfo } from '@/lib/family-info';
 import { medicationStore } from '@/lib/medications';
+import { clearPressureOutbox } from '@/lib/pressure-outbox';
 import { clearNoteCache } from '@/lib/notes';
 import { clearLocalNotifications } from '@/lib/notifications';
 import { clearScamLesson } from '@/lib/scam-lesson';
@@ -92,6 +93,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     clearFamilyInfo();
     clearCheckins();
     bloodPressureStore.clear();
+    clearPressureOutbox();
     clearScamLesson();
     clearNoteCache();
     clearSentReplies();

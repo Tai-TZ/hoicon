@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-22",
+  "updated": "2026-12-23",
   "sections": [
     {
       "id": "luu-gi",
@@ -29,7 +29,7 @@
       "lines": [
         "Ảnh được mã hoá khi lưu trên máy chủ và tự xoá sau 30 ngày.",
         "Trên điện thoại, ảnh chỉ hiện khi đang xem, không lưu lại vào máy.",
-        "Máy của bố mẹ giữ một bản sao hồ sơ, danh bạ, thuốc, lịch hẹn và các số đo huyết áp gần đây để thẻ Thông tin và lời nhắc vẫn chạy khi mất mạng. Bản sao bị xoá khi máy rời gia đình."
+        "Máy của bố mẹ giữ một bản sao hồ sơ, danh bạ, thuốc, lịch hẹn và các số đo huyết áp gần đây (kể cả số chưa gửi được) để thẻ Thông tin và lời nhắc vẫn chạy khi mất mạng. Bản sao bị xoá khi máy rời gia đình."
       ]
     },
     {
