@@ -61,6 +61,8 @@ export default function ChildLayout() {
         headerTintColor: Colors.primary,
         headerTitleStyle: { fontFamily: Fonts.bold, fontSize: FontSize.sub, color: Colors.text },
         headerBackButtonDisplayMode: 'minimal',
+        // Chữ không hiện, nhưng trình đọc màn hình đọc nó; để trống thì đọc thành tên thư mục "(tabs)".
+        headerBackTitle: 'Quay lại',
         contentStyle: { backgroundColor: Colors.bg },
       }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

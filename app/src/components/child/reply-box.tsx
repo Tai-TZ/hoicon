@@ -63,7 +63,7 @@ export function ReplyBox({ event, t }: { event: AskEvent; t: Titles }) {
         />
         <VoiceRecorderBox recorder={recorder} maxSeconds={MESSAGE_MAX_SECONDS} startLabel="Ghi lời nhắn thoại" />
         {canSave && (
-          <CheckRow checked={saveAsNote} onChange={setSaveAsNote}>
+          <CheckRow label="Lưu lại để lần sau Hỏi Con tự trả lời" checked={saveAsNote} onChange={setSaveAsNote}>
             <Txt weight="semibold">Lưu lại để lần sau Hỏi Con tự trả lời</Txt>
             <Txt size={FontSize.small} color={Colors.textMuted}>
               {typed

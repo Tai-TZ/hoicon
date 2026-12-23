@@ -40,7 +40,10 @@ export function Txt({
 }
 
 export function Icon({ name, size = 22, color = Colors.text }: { name: IconName; size?: number; color?: ColorValue }) {
-  return <SymbolView name={Icons[name]} size={size} tintColor={color} />;
+  // Hình trang trí: không giấu thì trình đọc màn hình đọc tên hình bằng tiếng Anh ("Forward") sau chữ của nút.
+  return (
+    <SymbolView name={Icons[name]} size={size} tintColor={color} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+  );
 }
 
 type Tone = 'primary' | 'danger' | 'paper' | 'coral' | 'soft';

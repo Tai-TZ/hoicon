@@ -79,11 +79,23 @@ export function OptionGroup<T extends string>({
 }
 
 /** Ô đánh dấu đồng ý; phần chữ có thể kèm đường link riêng (truyền qua `children`). */
-export function CheckRow({ checked, onChange, children }: { checked: boolean; onChange: (checked: boolean) => void; children: ReactNode }) {
+export function CheckRow({
+  label,
+  checked,
+  onChange,
+  children,
+}: {
+  /** Trình đọc màn hình đọc câu này cho ô đánh dấu. */
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  children: ReactNode;
+}) {
   return (
     <View style={styles.checkRow}>
       <Pressable
         accessibilityRole="checkbox"
+        accessibilityLabel={label}
         accessibilityState={{ checked }}
         hitSlop={Spacing.two}
         onPress={() => {

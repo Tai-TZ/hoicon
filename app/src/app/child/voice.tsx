@@ -106,7 +106,7 @@ export default function VoiceSampleScreen() {
             • {line}
           </Txt>
         ))}
-        <CheckRow checked={consent} onChange={setConsent}>
+        <CheckRow label="Đồng ý tạo giọng từ bản ghi này" checked={consent} onChange={setConsent}>
           <Txt weight="semibold">
             Tôi đồng ý cho Hỏi Con tạo giọng của tôi từ bản ghi này, chỉ để đọc lời tôi viết trên máy của {t.parent}.
           </Txt>

@@ -119,7 +119,7 @@ export default function CreateFamily() {
             error={shown(errors.parentPhone)}
           />
 
-          <CheckRow checked={consent} onChange={setConsent}>
+          <CheckRow label="Đồng ý với cách Hỏi Con giữ dữ liệu" checked={consent} onChange={setConsent}>
             <Txt>Tôi đã đọc và đồng ý với cách Hỏi Con giữ dữ liệu của gia đình.</Txt>
             <TextLink label="Đọc cách Hỏi Con giữ dữ liệu" onPress={() => router.push('/privacy')} />
           </CheckRow>
