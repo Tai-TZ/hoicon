@@ -78,6 +78,11 @@ export function setPushToken(pushToken: string | null): Promise<void> {
   return request<void>('/devices/me/push-token', { method: 'PUT', body: { push_token: pushToken } });
 }
 
+/** Bản dữ liệu của gia đình dạng trang HTML (chỉ người con). Gia đình dùng lâu thì trang dài, nên chờ lâu hơn. */
+export function fetchFamilyExport(): Promise<string> {
+  return request<string>('/family/export', { as: 'text', timeoutMs: 60_000 });
+}
+
 /** Đăng xuất máy này khỏi gia đình. */
 export function signOutDevice(): Promise<void> {
   return request<void>('/devices/me', { method: 'DELETE' });

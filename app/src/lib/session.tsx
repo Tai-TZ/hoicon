@@ -7,6 +7,7 @@ import { AppState } from 'react-native';
 import { ApiError, getMe, setAuthToken, setUnauthorizedHandler } from '@/lib/api';
 import { bloodPressureStore } from '@/lib/blood-pressure';
 import { clearCheckins } from '@/lib/checkins';
+import { clearFamilyExport } from '@/lib/family-export';
 import { clearFamilyInfo } from '@/lib/family-info';
 import { medicationStore } from '@/lib/medications';
 import { clearPressureOutbox } from '@/lib/pressure-outbox';
@@ -97,6 +98,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     clearScamLesson();
     clearNoteCache();
     clearSentReplies();
+    clearFamilyExport();
     await Promise.allSettled([
       SecureStore.deleteItemAsync(SECURE_TOKEN_KEY),
       AsyncStorage.multiRemove(Object.values(StorageKeys)),
@@ -133,6 +135,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       AsyncStorage.multiRemove(LEGACY_KEYS).catch(() => undefined);
+      clearFamilyExport();
       const token = await SecureStore.getItemAsync(SECURE_TOKEN_KEY).catch(() => null);
       if (cancelled) return;
       if (!token) {

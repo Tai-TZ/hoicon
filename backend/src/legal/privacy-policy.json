@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-23",
+  "updated": "2026-12-24",
   "sections": [
     {
       "id": "luu-gi",
@@ -57,8 +57,9 @@
     {
       "id": "xoa-du-lieu",
       "icon": "trash",
-      "title": "Xoá dữ liệu",
+      "title": "Tải về và xoá dữ liệu",
       "lines": [
+        "Người con tải được một bản dữ liệu của gia đình trong Cài đặt: thông tin mọi người, danh bạ, câu hỏi và trả lời, thuốc, huyết áp, hỏi thăm mỗi sáng, lịch hẹn, lời dặn. Bản này không kèm ảnh và bản ghi âm. Bản tạm trong app bị xoá ở lần mở app sau; bản bạn đã lưu hoặc gửi đi thì bạn tự giữ.",
         "Người con xoá được cả gia đình trong mục Gia đình: mọi câu hỏi, ảnh, đơn thuốc bị xoá hẳn và mọi máy bị đăng xuất.",
         "Một máy rời khỏi gia đình thì dữ liệu trên máy đó cũng bị xoá."
       ]

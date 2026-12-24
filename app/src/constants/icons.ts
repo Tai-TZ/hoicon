@@ -51,6 +51,7 @@ export const Icons = {
   pressure: { ios: 'waveform.path.ecg', android: 'monitor_heart' },
   more: { ios: 'square.grid.2x2.fill', android: 'apps' },
   share: { ios: 'square.and.arrow.up', android: 'share' },
+  download: { ios: 'square.and.arrow.down', android: 'download' },
   medical: { ios: 'cross.case.fill', android: 'medical_information' },
 } as const satisfies Record<string, SymbolViewProps['name']>;
 

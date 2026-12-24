@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { ExportButton } from '@/components/child/export-button';
 import { Page } from '@/components/child/page';
 import { Field } from '@/components/form';
 import { BigButton, Card, Icon, Txt } from '@/components/ui';
@@ -71,6 +72,10 @@ export default function DeleteFamilyScreen() {
         <Txt>• Giọng do máy tạo của {t.child}, xoá cả ở dịch vụ tạo giọng.</Txt>
         <Txt>• Tên và số điện thoại của mọi người.</Txt>
         <Txt>Mọi máy trong gia đình, kể cả máy của {t.parent}, sẽ bị đăng xuất.</Txt>
+      </Card>
+      <Card>
+        <Txt weight="semibold">Muốn giữ lại một bản thì tải trước khi xoá.</Txt>
+        <ExportButton />
       </Card>
       <Field
         label={`Gõ chữ ${CONFIRM_WORD} để xác nhận`}

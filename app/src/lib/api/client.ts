@@ -89,6 +89,8 @@ export interface RequestOptions {
   body?: unknown;
   query?: Query;
   timeoutMs?: number;
+  /** Mặc định máy chủ trả JSON; 'text' cho trang dữ liệu gia đình. */
+  as?: 'json' | 'text';
 }
 
 function withQuery(path: string, query?: Query): string {
@@ -142,7 +144,7 @@ async function toError(res: Response): Promise<ApiError> {
  * 401 khi đang có khoá: báo cho phiên đăng nhập để xoá khoá và quay về màn hình bắt đầu.
  */
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, query, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
+  const { method = 'GET', body, query, timeoutMs = DEFAULT_TIMEOUT_MS, as = 'json' } = options;
   const token = authToken;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -150,7 +152,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     const res = await fetch(withQuery(`${API_V1}${path}`, query), {
       method,
       headers: {
-        Accept: 'application/json',
+        Accept: as === 'text' ? 'text/html, application/json' : 'application/json',
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
@@ -164,7 +166,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       throw error;
     }
     if (res.status === 204) return undefined as T;
-    return (await res.json()) as T;
+    return (await (as === 'text' ? res.text() : res.json())) as T;
   } catch (e) {
     if (e instanceof ApiError) {
       if (__DEV__) console.warn(`[api] ${method} ${path} → ${e.status} ${e.message}`);

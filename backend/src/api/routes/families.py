@@ -1,9 +1,10 @@
 """Gia đình, thành viên, ghép máy. Người con quản lý; bố mẹ chỉ cần nhập mã 6 số một lần."""
 
 from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import HTMLResponse
 from pydantic import ValidationError
 
-from src.api.deps import TOO_FAST, AuthDep, ChildDep, ContainerDep, SessionDep, limit_ip
+from src.api.deps import TOO_FAST, AuthDep, ChildDep, ContainerDep, SessionDep, limit_auth, limit_ip
 from src.core.clock import utcnow
 from src.core.errors import AppError
 from src.db.models import Family, Member
@@ -21,7 +22,7 @@ from src.schemas.family import (
     UpdateFamilyRequest,
     UpdateMemberRequest,
 )
-from src.services import families, voice_proposals
+from src.services import export, families, voice_proposals
 from src.services.alerts import enqueue_device_joined
 from src.services.families import Auth, family_members, members_with_devices, titles_for, voice_statuses
 from src.services.settings import FamilySettings, FamilySettingsPatch, MemberSettings, MemberSettingsPatch
@@ -214,6 +215,13 @@ async def update_family(body: UpdateFamilyRequest, auth: ChildDep, session: Sess
         family.child_title = body.child_title
     await session.commit()
     return FamilyOut.of(family)
+
+
+@router.get("/family/export", response_class=HTMLResponse, dependencies=[limit_auth("export", 10, 3600)])
+async def export_family(auth: ChildDep, session: SessionDep, container: ContainerDep) -> HTMLResponse:
+    """Bản dữ liệu của gia đình để người con giữ: một trang HTML, không kèm ảnh và bản ghi âm."""
+    page = await export.render(session, auth.family, container.cipher)
+    return HTMLResponse(page, headers={"cache-control": "no-store"})
 
 
 @router.delete("/family", status_code=204)

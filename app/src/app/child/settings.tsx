@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { DutySettings } from '@/components/child/duty-settings';
+import { ExportButton } from '@/components/child/export-button';
 import { NotifyCard } from '@/components/child/notify-card';
 import { Page } from '@/components/child/page';
 import { ParentDeviceSettings } from '@/components/child/parent-device-settings';
@@ -72,6 +73,7 @@ export default function SettingsScreen() {
       <SectionHeading icon="lock" seed={23} title="Dữ liệu" />
       <Card>
         <SmallButton label="Hỏi Con giữ dữ liệu thế nào" icon="lock" onPress={() => router.push('/privacy')} />
+        <ExportButton />
         <SmallButton label="Đăng xuất máy này" icon="logout" onPress={() => void leaveDevice()} />
       </Card>
       <View style={styles.danger}>

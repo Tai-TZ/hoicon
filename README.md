@@ -52,6 +52,7 @@ Lời cảnh báo bố mẹ tin nhất không phải của ngân hàng, mà là 
 - **Lời nhắn thoại**: con trả lời bằng giọng thật; máy bố mẹ phát to.
 - **Chọn giọng**: giọng của máy, một trong các giọng tiếng Việt có sẵn của máy chủ giọng (VieNeu có giọng ba miền), hoặc giọng của con. Con tự thu khoảng 30 giây, đồng ý, nghe thử, rồi mới bật; lời của người con nào được đọc bằng giọng người đó; luôn ghi rõ "giọng do máy tạo"; không bao giờ đọc cảnh báo hay chuyện tiền bạc.
 - **Con chỉnh máy bố mẹ từ xa**: giọng đọc, tốc độ đọc, cỡ chữ, có chuyển câu chưa trả lời được cho con không. Mỗi người con đặt được giờ yên tĩnh; cấp cứu vẫn báo ngay.
+- **Tải dữ liệu gia đình**: người con tải một tệp HTML có đủ thông tin mọi người, câu hỏi và trả lời, thuốc, huyết áp, hỏi thăm, lịch hẹn, lời dặn, để giữ lại hoặc in ra đưa bác sĩ. Không kèm ảnh, bản ghi âm; không có khoá đăng nhập hay mã máy.
 - **Ghép máy bằng mã 6 số**: người con tạo gia đình trên máy mình, rồi nhập mã vào máy bố mẹ. Bố mẹ không phải đăng ký hay nhớ mật khẩu.
 - **Xưng hô theo từng nhà**: bố, mẹ, ông, bà; con hoặc cháu. Mọi câu chữ và giọng đọc theo đúng cách gọi đó.
 - **Biết chắc con đã nhận**: máy bố mẹ chỉ nói "đã báo con" khi thông báo thật sự tới máy con, hiện "Con đã xem lúc …" khi con mở; báo không được thì khuyên gọi điện. Con chưa mở sau 10 phút thì nhắc lại.
@@ -76,7 +77,7 @@ Mỗi câu hỏi đi theo thứ tự: **lớp an toàn** (lừa đảo rõ, số
 
 - **Bảy dấu hiệu lừa đảo (thêm "xưng người quen, số lạ" so với danh bạ gia đình) và 13 kịch bản** đang phổ biến ở Việt Nam (giả công an, người thân cấp cứu, người nhà "vừa đổi số", điện lực, ngân hàng xin OTP, VNeID qua link, bảo hiểm xã hội, trúng thưởng…), lấy từ cảnh báo của Bộ Công an và Hiệp hội An ninh mạng Quốc gia. Nhận được cả khi gõ không dấu.
 - **Kho cộng đồng**: số điện thoại, đường link, số tài khoản đã bị gia đình khác báo thì tin chứa chúng tự động là Đỏ.
-- **Không bao giờ nói "an toàn" cho thứ không hiểu**: ảnh (bộ luật không đọc được chữ trong ảnh) và câu hỏi chưa trả lời được thì chuyển cho người con xem và trả lời.
+- **Không bao giờ nói "an toàn" cho thứ không hiểu**: ảnh bộ luật không nhận ra và câu hỏi chưa trả lời được thì chuyển cho người con xem và trả lời.
 
 Muốn dùng AI thì đặt `ANALYZER=llm`: chạy model mở ngay trên máy mình qua Ollama (`LLM_BASE_URL`), hoặc dùng OpenAI, Claude, Gemini. Model lỗi thì tự quay về bộ luật. Kết quả của model luôn đi qua **luật an toàn viết bằng code**: không được hạ mức rủi ro thấp hơn mức dấu hiệu cho thấy, cấp cứu luôn là Đỏ, lừa đảo không bao giờ là Xanh, câu trả lời không được chứa đường link hay số điện thoại lạ.
 
@@ -264,7 +265,7 @@ Mọi đường dẫn bắt đầu bằng `/api/v1` (trừ `/health` và trang c
 
 | Nhóm | Endpoint |
 |---|---|
-| Gia đình | `POST /families` (người con tạo), `POST /pair` (máy mới nhập mã), `GET /me`, `PATCH`/`DELETE /family`, `PATCH /family/settings`, `POST /family/voice-proposal/approve`, `/decline`, `/preview`, `DELETE /family/voice-proposal`, `POST /members`, `PATCH`/`DELETE /members/{id}`, `PATCH /members/me/settings`, `POST /pairing-codes`, `PUT /devices/me/push-token`, `DELETE /devices/me` |
+| Gia đình | `POST /families` (người con tạo), `POST /pair` (máy mới nhập mã), `GET /me`, `PATCH`/`DELETE /family`, `GET /family/export` (người con tải dữ liệu, trang HTML), `PATCH /family/settings`, `POST /family/voice-proposal/approve`, `/decline`, `/preview`, `DELETE /family/voice-proposal`, `POST /members`, `PATCH`/`DELETE /members/{id}`, `PATCH /members/me/settings`, `POST /pairing-codes`, `PUT /devices/me/push-token`, `DELETE /devices/me` |
 | Thông tin gia đình | `GET`/`PUT /members/{id}/profile` (mã hoá), `GET`/`POST /contacts`, `PUT`/`DELETE /contacts/{id}`, `GET`/`POST /appointments`, `PUT`/`DELETE /appointments/{id}`, `GET /info/stale`, `POST /info/reviews` (vẫn đúng) |
 | Lời con dặn | `GET`/`POST /notes`, `PUT`/`DELETE /notes/{id}`, `GET /notes/{id}/audio`, `GET /notes/hints`, `POST /notes/hints/close` |
 | Hỏi | `POST /ask` (chữ và/hoặc ảnh base64, kèm `client_request_id` chống trùng) |
@@ -345,7 +346,7 @@ Lưu ý: VieNeu giữ giọng đã đăng ký trong bộ nhớ, khởi động l
 
 ## Giới hạn hiện tại
 
-- Bộ luật không đọc được chữ trong ảnh: ảnh được chuyển cho người con xem. Muốn tự đọc ảnh thì bật `ANALYZER=llm` với một model đọc được ảnh.
+- Bộ luật chỉ xét chữ mà máy bố mẹ đọc được trong ảnh, không hiểu hình; chữ mờ, viết tay hay ảnh không có chữ thì chuyển cho người con xem. Muốn hiểu cả ảnh thì bật `ANALYZER=llm` với một model đọc được ảnh.
 - Không bật LLM thì Hỏi Con chỉ tự trả lời câu hỏi giờ giấc và những gì đã có trong lời con dặn; câu khác được chuyển cho người con. Lời dặn càng nhiều thì càng ít phải làm phiền con.
 - Nhân bản giọng cần một nhà cung cấp: VieNeu tự host (khuyên dùng) hoặc ElevenLabs (trả phí, gửi bản thu sang Mỹ). Repo không kèm sẵn máy chủ VieNeu; xem mục [Giọng của con với VieNeu](#giọng-của-con-với-vieneu-tự-host).
 - Pháp lý cần làm trước khi mở công khai: giọng nói là dữ liệu sinh trắc học (nhạy cảm) theo Luật Bảo vệ dữ liệu cá nhân 2025; Luật Trí tuệ nhân tạo và Nghị định 142/2026 yêu cầu âm thanh giả giọng người thật có nhãn (app đã có) và watermark máy đọc được (VieNeu có sẵn), và có thể phải đăng ký hệ thống với Bộ Khoa học và Công nghệ. Cần luật sư xác nhận.
