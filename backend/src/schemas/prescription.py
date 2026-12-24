@@ -29,6 +29,7 @@ class PrescriptionQuestionOut(BaseModel):
 class PrescriptionOut(BaseModel):
     id: str
     event_id: str | None
+    member_id: str | None = Field(description="Bố hay mẹ uống đơn này; null là chưa rõ, người con cần chọn")
     title: str
     status: Literal["pending", "confirmed", "archived"]
     source: Literal["ai", "manual"]
@@ -42,6 +43,7 @@ class PrescriptionOut(BaseModel):
         return cls(
             id=prescription.id,
             event_id=prescription.event_id,
+            member_id=prescription.member_id,
             title=prescription.title,
             status=prescription.status,
             source=prescription.source,
@@ -69,11 +71,14 @@ class ItemIn(BaseModel):
 class PrescriptionIn(BaseModel):
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     event_id: Id | None = None
+    # Không gửi: đơn mới thì của người đã chụp hoặc người bố mẹ duy nhất, đơn cũ thì giữ nguyên.
+    member_id: Id | None = None
     items: list[ItemIn] = Field(min_length=1, max_length=20)
 
 
 class ConfirmRequest(BaseModel):
     answers: dict[str, Literal["Đúng", "Không phải"]] = Field(default_factory=dict, max_length=10)
+    member_id: Id | None = Field(default=None, description="Bố mẹ chụp hộ đơn của người kia thì chọn lại ở đây")
 
 
 class ScheduleItem(BaseModel):
@@ -93,6 +98,7 @@ class MedicationOut(BaseModel):
     dose: str
     times: list[str]
     note: str
+    member_id: str | None
     prescription_id: str
     prescription_title: str
 

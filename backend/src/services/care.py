@@ -31,7 +31,7 @@ from src.db.models import (
     Reply,
 )
 from src.services import doses, info_review, note_hints
-from src.services.families import family_members, titles_for
+from src.services.families import family_members, label_of, titles_for
 from src.services.settings import FamilySettings, MemberSettings
 from src.services.titles import Titles
 
@@ -117,6 +117,7 @@ class Digest:
     checkins: list[tuple[str, str, str]] = field(default_factory=list)  # (member_id, tên, trạng thái)
     doses_taken: int = 0
     doses_missed: int = 0
+    doses: dict[str, tuple[int, int]] = field(default_factory=dict)  # cách gọi -> (đã bấm, chưa bấm)
     blood_pressures: int = 0
     note_hint: str | None = None
     note_hint_count: int = 0
@@ -153,10 +154,14 @@ async def build_digest(session: AsyncSession, family: Family, day: date) -> Dige
     for checkin in await session.scalars(select(Checkin).where(Checkin.family_id == family.id, Checkin.day == day)):
         digest.checkins.append((checkin.member_id, names.get(checkin.member_id, titles.parent), checkin.status))
     for log in await session.scalars(select(DoseLog).where(DoseLog.family_id == family.id, DoseLog.day == day)):
+        who = next((label_of(family, m, members) for m in members if m.id == log.member_id), titles.parent)
+        taken, missed = digest.doses.get(who, (0, 0))
         if log.status == "taken":
             digest.doses_taken += 1
+            digest.doses[who] = (taken + 1, missed)
         else:
             digest.doses_missed += 1
+            digest.doses[who] = (taken, missed + 1)
     # Chỉ đếm số lần đo: con số là dữ liệu sức khoẻ, không đưa vào thông báo đi qua Expo, Apple, Google.
     digest.blood_pressures = (
         await session.scalar(
@@ -209,9 +214,9 @@ def digest_text(d: Digest, t: Titles) -> str:
     for _, name, status in d.checkins:
         who = t.Parent if name == t.parent else name
         parts.append(f"Sáng nay {who} {STATUS_WORDS[status]}.")
-    if d.doses_taken or d.doses_missed:
-        dose = f"Thuốc: {t.parent} đã bấm “Đã uống” {d.doses_taken} lần"
-        parts.append(dose + (f", {d.doses_missed} lần chưa bấm." if d.doses_missed else "."))
+    for who, (taken, missed) in sorted(d.doses.items()):
+        dose = f"Thuốc: {who} đã bấm “Đã uống” {taken} lần"
+        parts.append(dose + (f", {missed} lần chưa bấm." if missed else "."))
     if d.blood_pressures:
         parts.append(f"{t.Parent} đo huyết áp {d.blood_pressures} lần, bạn mở app xem số nhé.")
     if d.note_hint:

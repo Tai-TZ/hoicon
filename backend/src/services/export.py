@@ -82,13 +82,14 @@ def _member(family: Family, member: Member, cipher: Cipher) -> str:
     )
 
 
-def _prescription(prescription: Prescription) -> str:
+def _prescription(prescription: Prescription, names: dict[str, str]) -> str:
     drugs = (
         ", ".join(part for part in (item.drug, item.dose, " và ".join(item.times), item.note) if part)
         for item in prescription.items
     )
     status = PRESCRIPTION_WORDS[prescription.status]
-    return _item(prescription.title, f"Ghi lúc {_time(prescription.created_at)}, {status}", *drugs)
+    owner = names.get(prescription.member_id or "", "chưa rõ")
+    return _item(prescription.title, f"Của: {owner}", f"Ghi lúc {_time(prescription.created_at)}, {status}", *drugs)
 
 
 def _event(event: Event, names: dict[str, str], replies: list[Reply]) -> str:
@@ -124,7 +125,8 @@ async def render(session: AsyncSession, family: Family, cipher: Cipher, now: dat
 
     dose_days: dict[date, list[str]] = defaultdict(list)
     for dose in doses:
-        dose_days[dose.day].append(f"{dose.time} {DOSE_WORDS[dose.status]}")
+        who = f"{names[dose.member_id]} " if dose.member_id in names else ""
+        dose_days[dose.day].append(f"{who}{dose.time} {DOSE_WORDS[dose.status]}")
 
     sections = [
         _section("Người trong gia đình", (_member(family, m, cipher) for m in members)),
@@ -139,7 +141,7 @@ async def render(session: AsyncSession, family: Family, cipher: Cipher, now: dat
                 for a in appointments
             ),
         ),
-        _section("Đơn thuốc", (_prescription(p) for p in prescriptions)),
+        _section("Đơn thuốc", (_prescription(p, names) for p in prescriptions)),
         _section("Nhật ký uống thuốc", (_item(_day(day), ", ".join(lines)) for day, lines in dose_days.items())),
         _section(
             "Sổ huyết áp",

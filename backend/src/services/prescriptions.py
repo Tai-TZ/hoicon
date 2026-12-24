@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.clock import utcnow
-from src.db.models import Event, Prescription, PrescriptionItem
+from src.db.models import Event, Member, Prescription, PrescriptionItem
 from src.services.analysis.result import Analysis
 
 _TIME = re.compile(r"(\d{1,2})[:hH.](\d{2})")
@@ -43,7 +43,15 @@ def _items(inputs: list[ItemInput]) -> list[PrescriptionItem]:
     ]
 
 
-def from_analysis(event: Event, analysis: Analysis, member_id: str | None) -> Prescription | None:
+def owner_for(members: list[Member], asker: Member | None = None) -> str | None:
+    """Đơn chưa nói của ai: của bố mẹ đã chụp, hoặc của người bố mẹ duy nhất. Không rõ thì None, không đoán."""
+    if asker is not None and asker.role == "parent":
+        return asker.id
+    parents = [m.id for m in members if m.role == "parent"]
+    return parents[0] if len(parents) == 1 else None
+
+
+def from_analysis(event: Event, analysis: Analysis, member_id: str | None, owner: str | None) -> Prescription | None:
     if analysis.kind != "prescription" or not analysis.prescription_items:
         return None
     items = _items([ItemInput(i.drug, i.dose, i.times, i.note) for i in analysis.prescription_items])
@@ -55,6 +63,7 @@ def from_analysis(event: Event, analysis: Analysis, member_id: str | None) -> Pr
         family_id=event.family_id,
         event_id=event.id,
         created_by=member_id,
+        member_id=owner,
         title=analysis.title[:200],
         status="pending",
         source="ai",
@@ -64,13 +73,14 @@ def from_analysis(event: Event, analysis: Analysis, member_id: str | None) -> Pr
 
 
 def create_manual(
-    family_id: str, member_id: str, title: str, event_id: str | None, inputs: list[ItemInput]
+    family_id: str, member_id: str, owner: str | None, title: str, event_id: str | None, inputs: list[ItemInput]
 ) -> Prescription:
     """Người con nhập tay (thường nhìn ảnh đơn bố mẹ gửi): người thật đã kiểm tra nên coi như đã xác nhận."""
     return Prescription(
         family_id=family_id,
         event_id=event_id,
         created_by=member_id,
+        member_id=owner,
         title=title,
         status="confirmed",
         source="manual",
@@ -97,6 +107,11 @@ def confirm(prescription: Prescription, answers: dict[str, str]) -> list[str]:
     prescription.status = "confirmed"
     prescription.confirmed_at = utcnow()
     return [item.drug for item in prescription.items if item.needs_review]
+
+
+def is_for(prescription: Prescription, member_id: str) -> bool:
+    """Đơn của người này, hoặc chưa rõ của ai (vẫn hiện để không ai lỡ thuốc, cho tới khi người con chọn)."""
+    return prescription.member_id in (None, member_id)
 
 
 async def get(session: AsyncSession, family_id: str, prescription_id: str) -> Prescription | None:

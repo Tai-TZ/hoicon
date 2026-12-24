@@ -336,6 +336,9 @@ class Prescription(Base):
     family_id: Mapped[str] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), index=True)
     event_id: Mapped[str | None] = mapped_column(ForeignKey("events.id", ondelete="SET NULL"))
     created_by: Mapped[str | None] = mapped_column(ForeignKey("members.id", ondelete="SET NULL"))
+    # Bố hay mẹ uống đơn này. Rỗng: chưa rõ, người con phải chọn. Gỡ người đó thì đơn mất theo, để không bao giờ
+    # thành thuốc của người còn lại.
+    member_id: Mapped[str | None] = mapped_column(ForeignKey("members.id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(String(200))
     status: Mapped[str] = mapped_column(String(16), default="pending")
     source: Mapped[str] = mapped_column(String(16))
@@ -377,13 +380,13 @@ class DoseLog(Base):
 
     __tablename__ = "dose_logs"
     __table_args__ = (
-        UniqueConstraint("family_id", "day", "time"),
+        UniqueConstraint("member_id", "day", "time"),
         CheckConstraint("status IN ('taken', 'missed')", name="status"),
     )
 
     id: Mapped[str] = _id_column()
-    family_id: Mapped[str] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"))
-    # Người bấm "Đã uống"; None khi máy chủ ghi "missed".
+    family_id: Mapped[str] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), index=True)
+    # Người uống thuốc. Rỗng chỉ ở dòng cũ (trước khi tách riêng từng người) hoặc người đó đã được gỡ.
     member_id: Mapped[str | None] = mapped_column(ForeignKey("members.id", ondelete="SET NULL"))
     day: Mapped[date] = mapped_column(Date)
     time: Mapped[str] = mapped_column(String(5))  # "HH:MM"

@@ -150,7 +150,7 @@ async def ask(
         event.image_type = image_type
         await storage.put(event.image_key, image)
     # Gán cả khi là None: đánh dấu quan hệ đã nạp, đọc lại sau commit không phải truy vấn thêm.
-    event.prescription = prescriptions.from_analysis(event, result, member.id)
+    event.prescription = prescriptions.from_analysis(event, result, member.id, prescriptions.owner_for(members, member))
     session.add(event)
     alerting = risk == "red" or result.needs_review
     if alerting:

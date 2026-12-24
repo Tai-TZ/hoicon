@@ -10,7 +10,7 @@ from src.core.clock import utcnow
 from src.core.security import hash_token, keyed_hash, new_device_token, new_pairing_code
 from src.db.models import Device, Family, Member, PairingCode, VoiceProfile
 from src.services.storage import FileStorage
-from src.services.titles import Titles, together
+from src.services.titles import Titles, title_in_name, together
 from src.services.voice import profiles as voice_profiles
 from src.services.voice.base import CloneProvider
 
@@ -40,6 +40,14 @@ async def family_members(session: AsyncSession, family_id: str) -> list[Member]:
 
 def title_of(family: Family, parent: Member) -> str:
     return parent.title or family.parent_title
+
+
+def label_of(family: Family, parent: Member, members: list[Member]) -> str:
+    """Cách gọi đủ để biết là ai: "mẹ"; nhà có hai người cùng cách gọi (bà nội, bà ngoại) thì kèm tên."""
+    title = title_of(family, parent)
+    if sum(m.role == "parent" and title_of(family, m) == title for m in members) < 2:
+        return title
+    return parent.display_name if title_in_name(parent.display_name) else f"{title} {parent.display_name}"
 
 
 def titles_for(family: Family, members: list[Member], about: str | None = None) -> Titles:
