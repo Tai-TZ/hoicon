@@ -101,8 +101,10 @@ function labelOfParent(parent: Parent): string {
 
 /** Nói về một người trong câu: nhà một người thì "mẹ", nhà nhiều người thì kèm tên cho rõ: "bố Tâm". */
 export function whichParent(t: Pick<Titles, 'parent' | 'parents'>, who: string | null | undefined): string {
-  const parent = t.parents.length > 1 ? findParent(t, who) : undefined;
-  return parent ? labelOfParent(parent) : (t.parents[0]?.title ?? t.parent);
+  if (t.parents.length < 2) return t.parents[0]?.title ?? t.parent;
+  const parent = findParent(t, who);
+  // Chưa rõ là ai thì gọi chung, không lấy đại người đầu tiên.
+  return parent ? labelOfParent(parent) : t.parent;
 }
 
 /** Dòng phụ ở đầu thẻ Cảnh báo: "mẹ Lan". Không có gì thêm ngoài cách gọi, hoặc nhà có nhiều người, thì null. */

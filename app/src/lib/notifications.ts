@@ -8,6 +8,7 @@ import { setPushToken } from '@/lib/api';
 import { clock, dayMonth } from '@/lib/format';
 import { vietnamClockToDevice } from '@/lib/vn-time';
 import type { Titles } from '@/lib/honorific';
+import { medLine } from '@/lib/medications';
 import type { Appointment, Medication, PushData } from '@/types/api';
 
 /** Kênh Android cho cảnh báo Đỏ (máy chủ gửi vào kênh này), nhắc thuốc, nhắc lịch hẹn và tin nhắn thường. */
@@ -228,7 +229,7 @@ export async function scheduleReminders(
       identifier: `${MEDICATION_PREFIX}${time.replace(':', '')}`,
       content: {
         title: `Đến giờ uống thuốc rồi ${t.parent} ơi`,
-        body: list.map((m) => [m.drug, m.dose].filter(Boolean).join(' ')).join(', '),
+        body: list.map(medLine).join(', '),
         data: { type: 'medication', time },
         categoryIdentifier: MEDICATION_CATEGORY,
         sound: 'default',

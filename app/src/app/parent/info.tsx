@@ -13,7 +13,7 @@ import { useTitles } from '@/hooks/use-titles';
 import { allCallees } from '@/lib/callees';
 import { contactStore, isEmptyProfile, profileStore, syncContacts, syncProfile } from '@/lib/family-info';
 import { prettyPhone } from '@/lib/format';
-import { medicationStore, syncMedications } from '@/lib/medications';
+import { medicationStore, medLine, syncMedications } from '@/lib/medications';
 import { useSession } from '@/lib/session';
 import { call, say, stopSpeaking } from '@/lib/speak';
 import type { Profile } from '@/types/api';
@@ -64,7 +64,7 @@ export default function ParentInfoScreen() {
 
   const profile = memberId ? profiles?.[memberId] : undefined;
   const rows = profileRows(profile, new Date(now).getFullYear());
-  const medLines = (meds ?? []).map((m) => `${[m.drug, m.dose].filter(Boolean).join(' ')}${m.times.length ? `: ${m.times.join(', ')}` : ''}`);
+  const medLines = (meds ?? []).map((m) => `${medLine(m)}${m.times.length ? `: ${m.times.join(', ')}` : ''}`);
   const people = allCallees(t, contacts).filter((c) => c.emergency);
   const name = member?.display_name ?? t.Parent;
 

@@ -20,10 +20,15 @@ export function archivePrescription(id: string): Promise<void> {
   return request<void>(`/prescriptions/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
-export function confirmPrescription(id: string, answers: Record<string, 'Đúng' | 'Không phải'>): Promise<ConfirmResult> {
+/** `memberId`: người uống, khi bố mẹ chụp hộ đơn của người kia. */
+export function confirmPrescription(
+  id: string,
+  answers: Record<string, 'Đúng' | 'Không phải'>,
+  memberId?: string,
+): Promise<ConfirmResult> {
   return request<ConfirmResult>(`/prescriptions/${encodeURIComponent(id)}/confirm`, {
     method: 'POST',
-    body: { answers },
+    body: { answers, member_id: memberId },
     timeoutMs: 30_000,
   });
 }

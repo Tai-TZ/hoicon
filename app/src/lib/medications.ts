@@ -13,6 +13,12 @@ export async function syncMedications(): Promise<Medication[]> {
   return meds;
 }
 
+/** "Amlodipin 5mg 1 viên". Thuốc chưa rõ của ai thì nói luôn, để không ai uống nhầm thuốc của người kia. */
+export function medLine(med: Pick<Medication, 'drug' | 'dose' | 'member_id'>): string {
+  const name = [med.drug, med.dose].filter(Boolean).join(' ');
+  return med.member_id === null ? `${name} (chưa rõ của ai)` : name;
+}
+
 export interface DoseSlot {
   time: string;
   meds: Medication[];

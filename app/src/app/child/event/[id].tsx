@@ -17,7 +17,7 @@ import { Colors, FontSize, RiskTheme, Spacing } from '@/constants/theme';
 import { useTitles } from '@/hooks/use-titles';
 import { errorMessage, getEvent, markSeen } from '@/lib/api';
 import { clock, when } from '@/lib/format';
-import { askerLabel, callbackTo, titlesAbout, type Titles } from '@/lib/honorific';
+import { askerLabel, callbackTo, titlesAbout, whichParent, type Titles } from '@/lib/honorific';
 import { useSession } from '@/lib/session';
 import { call } from '@/lib/speak';
 import type { AskEvent } from '@/types/api';
@@ -151,7 +151,7 @@ export default function EventDetail() {
           </Txt>
           <Txt size={FontSize.small} color={Colors.textMuted}>
             {prescription
-              ? `Hỏi Con đọc được ${prescription.items.length} thuốc. Kiểm tra lại tên thuốc, liều và giờ uống trước khi máy nhắc ${t.parent}.`
+              ? `Hỏi Con đọc được ${prescription.items.length} thuốc. Kiểm tra lại tên thuốc, liều và giờ uống trước khi máy nhắc ${whichParent(t, prescription.member_id)}.`
               : `Bạn có thể tự nhập đơn từ ảnh này để máy nhắc ${t.parent} uống thuốc.`}
           </Txt>
           <SmallButton

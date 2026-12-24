@@ -6,7 +6,9 @@ import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
 import { useTitles } from '@/hooks/use-titles';
 import { confirmPrescription } from '@/lib/api';
 import { spokenTime } from '@/lib/format';
+import { whichParent } from '@/lib/honorific';
 import { refreshReminders } from '@/lib/reminders';
+import { useSession } from '@/lib/session';
 import { say } from '@/lib/speak';
 import type { ConfirmResult, Prescription, ScheduleItem } from '@/types/api';
 
@@ -17,13 +19,17 @@ function spokenSchedule(schedule: readonly ScheduleItem[]): string {
 }
 
 /**
- * Đơn thuốc: hiện danh sách đọc được, hỏi lại từng chỗ chưa chắc bằng hai nút, rồi hiện lịch uống
+ * Đơn thuốc: hiện danh sách đọc được, hỏi của ai (nhà có cả bố và mẹ), hỏi lại từng chỗ chưa chắc bằng hai nút, rồi hiện lịch uống
  * và đặt lời nhắc trên máy.
  */
 export function PrescriptionBlock({ prescription }: { prescription: Prescription }) {
   const t = useTitles();
+  const { member: self } = useSession();
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [result, setResult] = useState<ConfirmResult | null>(null);
+  // Nhà có cả bố và mẹ: người này hay chụp hộ đơn của người kia, nên hỏi trước khi đặt lời nhắc.
+  const askOwner = prescription.status === 'pending' && t.parents.length > 1;
+  const [owner, setOwner] = useState<string | null>(askOwner ? null : prescription.member_id);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
@@ -34,18 +40,27 @@ export function PrescriptionBlock({ prescription }: { prescription: Prescription
   const schedule: ScheduleItem[] | null = result?.schedule ?? (pending ? null : prescription.items);
   const needsChild = result?.needs_child ?? prescription.items.filter((i) => i.needs_review).map((i) => i.drug);
 
+  const ownerKnown = !askOwner || !!owner;
+  const mine = !owner || owner === self?.id;
+  const whose = mine ? t.parent : whichParent(t, owner);
+
   const submit = (all: Record<string, Answer>) => {
     setSending(true);
     setError(null);
-    confirmPrescription(prescription.id, all)
+    confirmPrescription(prescription.id, all, askOwner ? (owner ?? undefined) : undefined)
       .then((res) => {
         setResult(res);
-        say(`Lịch uống thuốc của ${t.parent}. ${spokenSchedule(res.schedule)}`);
+        say(`Lịch uống thuốc của ${whose}. ${spokenSchedule(res.schedule)}`);
         // Đặt lại lời nhắc hằng ngày theo lịch mới.
         refreshReminders(t).catch(() => undefined);
       })
       .catch(() => setError(`Chưa lưu được lịch, ${t.parent} bấm Thử lại nhé.`))
       .finally(() => setSending(false));
+  };
+
+  const chooseOwner = (id: string) => {
+    setOwner(id);
+    if (questions[0]) say(questions[0].text);
   };
 
   const answer = (questionId: string, value: Answer) => {
@@ -72,7 +87,24 @@ export function PrescriptionBlock({ prescription }: { prescription: Prescription
         </View>
       ))}
 
-      {!schedule && current && (
+      {!schedule && askOwner && !owner && (
+        <View style={styles.block}>
+          <Txt size={FontSize.parentLarge} weight="bold" color={Colors.primary}>
+            Đơn thuốc này của ai?
+          </Txt>
+          {t.parents.map((p) => (
+            <BigButton
+              key={p.id}
+              label={`Của ${whichParent(t, p.id)}`}
+              tone={p.id === self?.id ? 'primary' : 'paper'}
+              height={Touch.parentMain}
+              fontSize={28}
+              onPress={() => chooseOwner(p.id)}
+            />
+          ))}
+        </View>
+      )}
+      {!schedule && ownerKnown && current && (
         <View style={styles.block}>
           <Txt size={FontSize.parentLarge} weight="bold" color={Colors.primary}>
             {current.text}
@@ -90,7 +122,7 @@ export function PrescriptionBlock({ prescription }: { prescription: Prescription
           </View>
         </View>
       )}
-      {!schedule && !current && !sending && !error && (
+      {!schedule && ownerKnown && !current && !sending && !error && (
         <BigButton label="Lập lịch uống" icon="clock" height={84} onPress={() => submit(answers)} />
       )}
       {sending && (
@@ -123,7 +155,7 @@ export function PrescriptionBlock({ prescription }: { prescription: Prescription
             </Txt>
           )}
           <Txt size={FontSize.sub} color={Colors.textMuted}>
-            Đến giờ, máy sẽ nhắc {t.parent} uống thuốc.
+            {mine ? `Đến giờ, máy sẽ nhắc ${t.parent} uống thuốc.` : `Đến giờ, máy của ${whose} sẽ nhắc. Máy này không nhắc đơn này.`}
           </Txt>
         </View>
       )}

@@ -118,6 +118,8 @@ export interface PrescriptionQuestion {
 export interface Prescription {
   id: string;
   event_id: string | null;
+  /** Bố hay mẹ uống đơn này; null: chưa rõ, người con cần chọn. */
+  member_id: string | null;
   title: string;
   status: 'pending' | 'confirmed' | 'archived';
   source: 'ai' | 'manual';
@@ -397,6 +399,8 @@ export interface ScheduleItem {
 export type DoseStatus = 'taken' | 'missed' | 'due' | 'upcoming';
 
 export interface DoseSlot {
+  /** Giờ uống của ai: hai người cùng uống lúc 07:00 thì có hai dòng. */
+  member_id: string;
   time: string;
   drugs: string[];
   status: DoseStatus;
@@ -409,6 +413,8 @@ export interface DosesToday {
 }
 
 export interface Medication {
+  /** null: chưa rõ thuốc của ai (con chưa chọn), nên máy nào cũng hiện kèm lời dặn hỏi lại. Bản lưu cũ không có. */
+  member_id?: string | null;
   drug: string;
   dose: string;
   times: string[];
@@ -484,6 +490,7 @@ export interface PairingCode {
 }
 
 export interface PrescriptionInput {
+  member_id?: string | null;
   title: string;
   event_id?: string | null;
   items: { drug: string; dose?: string; times: string[]; note?: string }[];

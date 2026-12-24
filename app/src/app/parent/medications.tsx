@@ -14,16 +14,12 @@ import { useTitles } from '@/hooks/use-titles';
 import { dosesToday, takeDose } from '@/lib/api';
 import { clock, minutesOf, spokenTime } from '@/lib/format';
 import type { Titles } from '@/lib/honorific';
-import { type DoseSlot, medicationStore, slotsOf, syncMedications } from '@/lib/medications';
+import { type DoseSlot, medicationStore, medLine, slotsOf, syncMedications } from '@/lib/medications';
 import { say } from '@/lib/speak';
 import type { DoseSlot as DoseState } from '@/types/api';
 
 /** Bấm "Đã uống" sớm hơn giờ uống tối đa chừng này phút (máy chủ cũng cho phép đúng chừng này). */
 const EARLY_MINUTES = 60;
-
-function medLine(med: { drug: string; dose: string }): string {
-  return [med.drug, med.dose].filter(Boolean).join(' ');
-}
 
 function spokenSchedule(slots: readonly DoseSlot[], t: Titles): string {
   if (!slots.length) return `${t.Child} chưa thêm thuốc nào cho ${t.parent}.`;
@@ -185,6 +181,11 @@ function SlotCard({
           )}
         </View>
       ))}
+      {slot.meds.some((med) => med.member_id === null) && (
+        <Txt size={FontSize.parentBody} weight="semibold" color={Colors.warnText}>
+          Có thuốc chưa rõ của ai. {t.Parent} hỏi {t.child} trước khi uống nhé.
+        </Txt>
+      )}
       {!taken && canTake && <BigButton label="Đã uống" icon="check" height={Touch.parent} onPress={onTake} />}
       {failed && (
         <Txt size={FontSize.parentBody} color={Colors.dangerText}>

@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Page } from '@/components/child/page';
 import { draftOf, emptyItem, type ItemDraft, ItemEditor } from '@/components/child/prescription-form';
 import { EventPhoto } from '@/components/event-photo';
-import { Field } from '@/components/form';
+import { Field, OptionGroup } from '@/components/form';
 import { LoadingDots } from '@/components/loading';
 import { BigButton, SmallButton, TextLink, Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
@@ -19,6 +19,7 @@ import {
   updatePrescription,
 } from '@/lib/api';
 import { confirm } from '@/lib/confirm';
+import { capitalize, whichParent } from '@/lib/honorific';
 import type { AskEvent, PrescriptionInput } from '@/types/api';
 
 const MAX_ITEMS = 20;
@@ -34,6 +35,9 @@ export default function PrescriptionEditor() {
   const isNew = params.id === 'new';
   const [loading, setLoading] = useState(!isNew);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const several = t.parents.length > 1;
+  // Bố hay mẹ uống. Nhà nhiều người thì con phải chọn, không đoán: nhắc nhầm người là uống nhầm thuốc.
+  const [owner, setOwner] = useState<string | null>(several ? null : (t.parents[0]?.id ?? null));
   const [title, setTitle] = useState('');
   const [items, setItems] = useState<ItemDraft[]>(() => [emptyItem()]);
   const [eventId, setEventId] = useState<string | null>(params.eventId ?? null);
@@ -52,6 +56,7 @@ export default function PrescriptionEditor() {
           setLoadError('Không tìm thấy đơn này. Có thể đơn đã ngừng dùng.');
           return;
         }
+        if (found.member_id) setOwner(found.member_id);
         setTitle(found.title);
         setItems(found.items.length ? found.items.map(draftOf) : [emptyItem()]);
         setEventId(found.event_id);
@@ -68,13 +73,18 @@ export default function PrescriptionEditor() {
       .catch(() => undefined);
   }, [eventId]);
 
-  const valid = title.trim().length > 0 && items.length > 0 && items.every((item) => item.drug.trim());
+  const valid = (!!owner || !several) && title.trim().length > 0 && items.length > 0 && items.every((item) => item.drug.trim());
+
+  const whose = several && !owner ? 'người uống' : whichParent(t, owner);
 
   const save = () => {
     setShowErrors(true);
     setSaveError(null);
+    // Ô chọn người ở đầu trang, nút Lưu ở cuối: nói ngay cạnh nút thì con mới thấy.
+    if (several && !owner) setSaveError('Chọn đơn này của ai (ở đầu trang) rồi lưu nhé.');
     if (!valid || busy) return;
     const input: PrescriptionInput = {
+      member_id: owner,
       title: title.trim(),
       event_id: eventId,
       items: items.map((item) => ({
@@ -94,7 +104,7 @@ export default function PrescriptionEditor() {
   const archive = async () => {
     const ok = await confirm({
       title: 'Ngừng dùng đơn này?',
-      message: `Máy của ${t.parent} sẽ thôi nhắc các thuốc trong đơn.`,
+      message: `Máy của ${whose} sẽ thôi nhắc các thuốc trong đơn.`,
       confirmLabel: 'Ngừng dùng',
       destructive: true,
     });
@@ -133,9 +143,23 @@ export default function PrescriptionEditor() {
       {photoEvent?.image_url && (
         <View style={styles.photo}>
           <Txt size={FontSize.small} color={Colors.textMuted}>
-            Ảnh {t.parent} đã chụp
+            Ảnh {whichParent(t, photoEvent.asked_by)} đã chụp
           </Txt>
           <EventPhoto event={photoEvent} height={300} fit="contain" />
+        </View>
+      )}
+      {several && (
+        <View style={styles.owner}>
+          <OptionGroup
+            label="Đơn này của ai"
+            options={t.parents.map((p) => p.id)}
+            value={owner ?? ''}
+            onChange={setOwner}
+            format={(id) => capitalize(whichParent(t, id))}
+          />
+          <Txt size={FontSize.small} color={showErrors && !owner ? Colors.dangerText : Colors.textMuted}>
+            {owner ? `Chỉ máy của ${whose} nhắc đơn này.` : 'Chọn người uống, để máy không nhắc nhầm người kia.'}
+          </Txt>
         </View>
       )}
       <Field
@@ -165,7 +189,7 @@ export default function PrescriptionEditor() {
       )}
       <BigButton label={busy ? 'Đang lưu…' : 'Lưu đơn thuốc'} icon="check" height={Touch.child + 4} fontSize={FontSize.sub} disabled={busy} onPress={save} />
       <Txt size={FontSize.small} color={Colors.textMuted} center>
-        Lưu xong, máy của {t.parent} sẽ nhắc đúng các giờ đã chọn.
+        Lưu xong, máy của {whose} sẽ nhắc đúng các giờ đã chọn.
       </Txt>
       {!isNew && (
         <View style={styles.archive}>
@@ -179,5 +203,6 @@ export default function PrescriptionEditor() {
 const styles = StyleSheet.create({
   center: { alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.five },
   photo: { gap: Spacing.one },
+  owner: { gap: Spacing.one },
   archive: { alignItems: 'center', marginTop: Spacing.two },
 });

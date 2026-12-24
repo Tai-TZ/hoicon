@@ -64,6 +64,7 @@ test('nói về một người: theo mã hoặc theo tên, không rõ ai thì g�
   assert.equal(titlesAbout(t, null), t);
   assert.equal(askerLabel('Tư', t), 'Bố Tư');
   assert.equal(whichParent(t, 'id-Tư'), 'bố Tư');
+  assert.equal(whichParent(t, null), 'bố mẹ'); // chưa rõ ai thì không lấy đại một người
   assert.equal(whichParent(titles(person('parent', 'Lan', null, 1)), 'id-Lan'), 'mẹ');
 });
 

@@ -10,8 +10,11 @@ import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useTitles } from '@/hooks/use-titles';
 import { dosesToday, errorMessage, listPrescriptions } from '@/lib/api';
 import { clock, shortDate } from '@/lib/format';
-import type { Titles } from '@/lib/honorific';
+import { capitalize, type Titles, whichParent } from '@/lib/honorific';
 import type { DoseSlot, Prescription } from '@/types/api';
+
+/** Đơn chờ kiểm tra và đơn chưa rõ của ai: đặt lên đầu thẻ vì cần con làm. */
+const needsChild = (p: Prescription) => p.status === 'pending' || !p.member_id;
 
 /** Thẻ "Tủ thuốc": các đơn thuốc của bố mẹ. Đơn Hỏi Con đọc từ ảnh cần con kiểm tra trước khi máy nhắc. */
 export default function MedicineTab() {
@@ -24,9 +27,7 @@ export default function MedicineTab() {
 
   const load = useCallback(async () => {
     try {
-      const prescriptions = await listPrescriptions();
-      // Đơn chờ kiểm tra lên trước.
-      setList([...prescriptions].sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending')));
+      setList(await listPrescriptions());
       setError(null);
     } catch (e) {
       setError(errorMessage(e, 'Chưa tải được tủ thuốc.'));
@@ -50,6 +51,16 @@ export default function MedicineTab() {
 
   const openNew = () => router.push({ pathname: '/child/prescription/[id]', params: { id: 'new' } });
 
+  const cards = (prescriptions: Prescription[] | undefined) =>
+    prescriptions?.map((prescription) => (
+      <PrescriptionCard
+        key={prescription.id}
+        prescription={prescription}
+        t={t}
+        onPress={() => router.push({ pathname: '/child/prescription/[id]', params: { id: prescription.id } })}
+      />
+    ));
+
   return (
     <Page
       tab
@@ -57,13 +68,14 @@ export default function MedicineTab() {
       onRefresh={refresh}
       header={<TabHeader seed={23} title="Tủ thuốc" subtitle={`Thuốc ${t.parent} đang dùng`} right={<SmallButton label="Thêm" icon="plus" onPress={openNew} />} />}>
       <Txt size={FontSize.small} color={Colors.textMuted}>
-        Đơn đang dùng được nhắc trên máy của {t.parent} đúng giờ mỗi ngày. Lịch chỉ để nhắc, không thay lời dặn của bác sĩ.
+        Đơn đang dùng được nhắc đúng giờ mỗi ngày trên máy của {t.parents.length > 1 ? 'người uống đơn đó' : t.parent}. Lịch chỉ để nhắc, không thay lời dặn của bác sĩ.
       </Txt>
       {!!error && (
         <Txt size={FontSize.small} color={Colors.dangerText}>
           {error}
         </Txt>
       )}
+      {cards(list?.filter(needsChild))}
       {today.length > 0 && <TodayCard slots={today} t={t} />}
       {list === null && !error && <LoadingDots />}
       {list?.length === 0 && (
@@ -75,13 +87,7 @@ export default function MedicineTab() {
           action={<SmallButton label="Thêm đơn thuốc" icon="plus" tone="primary" onPress={openNew} />}
         />
       )}
-      {list?.map((prescription) => (
-        <PrescriptionCard
-          key={prescription.id}
-          prescription={prescription}
-          onPress={() => router.push({ pathname: '/child/prescription/[id]', params: { id: prescription.id } })}
-        />
-      ))}
+      {cards(list?.filter((p) => !needsChild(p)))}
     </Page>
   );
 }
@@ -114,17 +120,24 @@ function TodayCard({ slots, t }: { slots: DoseSlot[]; t: Titles }) {
       <Txt size={FontSize.sub} weight="bold">
         Hôm nay
       </Txt>
-      {slots.map((slot) => (
-        <View key={slot.time} style={styles.doseRow}>
-          <Txt size={FontSize.sub} weight="bold" style={styles.doseTime}>
-            {slot.time}
-          </Txt>
-          <View style={styles.doseInfo}>
-            {doseChip(slot)}
-            <Txt size={FontSize.small} color={Colors.textMuted}>
-              {slot.drugs.join(', ')}
-            </Txt>
-          </View>
+      {[...new Set(slots.map((slot) => slot.member_id))].map((memberId) => (
+        <View key={memberId} style={styles.person}>
+          {t.parents.length > 1 && <Txt weight="semibold">{capitalize(whichParent(t, memberId))}</Txt>}
+          {slots
+            .filter((slot) => slot.member_id === memberId)
+            .map((slot) => (
+              <View key={slot.time} style={styles.doseRow}>
+                <Txt size={FontSize.sub} weight="bold" style={styles.doseTime}>
+                  {slot.time}
+                </Txt>
+                <View style={styles.doseInfo}>
+                  {doseChip(slot)}
+                  <Txt size={FontSize.small} color={Colors.textMuted}>
+                    {slot.drugs.join(', ')}
+                  </Txt>
+                </View>
+              </View>
+            ))}
         </View>
       ))}
       <Txt size={FontSize.small} color={Colors.textMuted}>
@@ -134,19 +147,29 @@ function TodayCard({ slots, t }: { slots: DoseSlot[]; t: Titles }) {
   );
 }
 
-function PrescriptionCard({ prescription, onPress }: { prescription: Prescription; onPress: () => void }) {
+function PrescriptionCard({ prescription, t, onPress }: { prescription: Prescription; t: Titles; onPress: () => void }) {
   const unsure = prescription.items.filter((item) => item.needs_review).length;
   const pending = prescription.status === 'pending';
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${prescription.title}. Bấm để sửa`} onPress={onPress}>
-      <Card color={pending ? Colors.warnSoft : Colors.surface}>
+      <Card color={pending || !prescription.member_id ? Colors.warnSoft : Colors.surface}>
         <View style={styles.head}>
           <Txt size={FontSize.sub} weight="bold" style={styles.flex}>
             {prescription.title}
           </Txt>
           <Icon name="chevron" size={16} color={Colors.primary} />
         </View>
+        {!prescription.member_id && (
+          <Txt size={FontSize.small} weight="semibold" color={Colors.warnText}>
+            Bấm để chọn đơn này của ai. Chưa chọn thì máy nào cũng nhắc, và Hỏi Con không báo khi quên uống.
+          </Txt>
+        )}
         <View style={styles.chips}>
+          {!prescription.member_id ? (
+            <Chip label="Chưa rõ của ai" icon="warning" color={Colors.warnText} border={Colors.warn} />
+          ) : (
+            t.parents.length > 1 && <Chip label={`Của ${whichParent(t, prescription.member_id)}`} icon="person" />
+          )}
           {pending ? (
             <Chip label="Chờ kiểm tra" icon="eye" color={Colors.warnText} border={Colors.warn} />
           ) : (
@@ -175,4 +198,5 @@ const styles = StyleSheet.create({
   doseInfo: { flex: 1, gap: Spacing.half, alignItems: 'flex-start' },
   doseRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
   doseTime: { minWidth: 56 },
+  person: { gap: Spacing.two },
 });

@@ -37,3 +37,5 @@ export async function reportBloodPressureSymptoms(id) {
 export async function listBloodPressures() {
   return [...server.entries.values()];
 }
+
+export const listMedications = async () => [];
