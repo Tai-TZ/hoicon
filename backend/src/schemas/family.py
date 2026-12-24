@@ -44,6 +44,7 @@ class MemberOut(BaseModel):
     id: str
     role: Role
     display_name: str
+    title: ParentTitle | None = Field(description="Cách gọi riêng của bố mẹ này; null thì theo cách gọi chung")
     phone: str | None
     telegram_linked: bool
     has_device: bool
@@ -57,6 +58,7 @@ class MemberOut(BaseModel):
             id=member.id,
             role=member.role,
             display_name=member.display_name,
+            title=member.title,
             phone=member.phone,
             telegram_linked=member.telegram_chat_id is not None,
             has_device=has_device,
@@ -109,11 +111,15 @@ class UpdateFamilyRequest(BaseModel):
 class CreateMemberRequest(BaseModel):
     role: Role
     display_name: Name
+    # Không gửi thì lấy cách gọi trong tên ("Bố", "Ông Tư"), không có nữa thì theo cách gọi chung.
+    title: ParentTitle | None = None
     phone: Phone = None
 
 
 class UpdateMemberRequest(BaseModel):
     display_name: Name | None = None
+    # Chỉ dùng cho bố mẹ. Gửi null để theo cách gọi chung.
+    title: ParentTitle | None = None
     # Gửi null để xoá số; không gửi trường này thì giữ nguyên.
     phone: Phone = None
 

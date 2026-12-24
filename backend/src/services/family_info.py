@@ -6,7 +6,8 @@ và Hỏi Con không được vô tình xác nhận cho chúng.
 """
 
 import json
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 from pydantic import BaseModel, Field, ValidationError
@@ -16,9 +17,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.core.clock import VIETNAM, WEEKDAYS, utcnow
 from src.core.security import Cipher
 from src.db.models import Appointment, FamilyContact, Member
-from src.services.analysis.names import name_key, says_word
+from src.services.analysis.names import name_key, names_person, says_word
 from src.services.analysis.result import Analysis
-from src.services.analysis.text import fold
+from src.services.analysis.text import fold, lower
 from src.services.notes import GENERIC, tokens
 from src.services.titles import Titles
 
@@ -82,6 +83,7 @@ class FamilyContext:
     contacts: list[FamilyContact]
     profiles: dict[str, Profile]  # member_id -> hồ sơ (chỉ bố mẹ)
     appointments: list[Appointment]  # từ hôm qua tới vài tuần tới
+    titles: dict[str, str] = field(default_factory=dict)  # member_id -> "mẹ", "bố"… (chỉ bố mẹ)
 
 
 @dataclass(frozen=True)
@@ -160,26 +162,58 @@ PROFILE_QUESTIONS: tuple[tuple[tuple[str, ...], str, str], ...] = (
 AGE_QUESTIONS = ("bao nhieu tuoi", "may tuoi", "nam sinh", "sinh nam nao", "tuoi gi")
 
 
-def _profile_for(ctx: FamilyContext, field: str) -> Profile | None:
-    order = [ctx.asker.id, *ctx.profiles]
-    for member_id in dict.fromkeys(order):
+# Cả nhà ở chung nên lấy của ai cũng được; mọi mục khác là của riêng từng người.
+SHARED_FIELDS = ("address",)
+
+
+def _says_title(title: str, text: str) -> bool:
+    """Câu có dấu thì phải đúng dấu: "ba lần" không phải là hỏi về bà."""
+    words = set(re.findall(r"\w+", lower(text)))
+    return title in words or (lower(text) == fold(text) and fold(title) in words)
+
+
+def _profile_for(text: str, ctx: FamilyContext, field_name: str) -> tuple[Profile, str] | None:
+    """(hồ sơ, tên cần nói rõ). Tên rỗng khi là hồ sơ của chính người hỏi.
+
+    Dị ứng, nhóm máu của bố không bao giờ được đọc như của mẹ: hỏi về mình mà hồ sơ mình chưa ghi thì không trả lời.
+    """
+    names = {m.id: m.display_name for m in ctx.members}
+    others = [member_id for member_id in ctx.profiles if member_id != ctx.asker.id]
+    own_title = ctx.titles.get(ctx.asker.id)
+    asked_about = [
+        member_id
+        for member_id in others
+        if names_person(names[member_id], text)
+        or ((title := ctx.titles.get(member_id)) and title != own_title and _says_title(title, text))
+    ]
+    if asked_about:
+        candidates = asked_about
+    elif ctx.asker.role == "parent":
+        candidates = [ctx.asker.id, *(others if field_name in SHARED_FIELDS else [])]
+    else:
+        candidates = others
+    for member_id in candidates:
         profile = ctx.profiles.get(member_id)
-        if profile and getattr(profile, field):
-            return profile
+        if profile and getattr(profile, field_name):
+            alone = member_id == ctx.asker.id or len(ctx.profiles) == 1 or field_name in SHARED_FIELDS
+            return profile, "" if alone else names[member_id]
     return None
 
 
-def _profile_answer(folded: str, ctx: FamilyContext, t: Titles, today: date) -> FamilyAnswer | None:
-    for phrases, field, title in PROFILE_QUESTIONS:
-        if _has(folded, phrases) and (profile := _profile_for(ctx, field)):
-            value = getattr(profile, field).strip().rstrip(".")
-            return FamilyAnswer(_answer(title, f"Theo hồ sơ {t.child} đã ghi: {value}."))
-    if _has(folded, AGE_QUESTIONS) and (profile := _profile_for(ctx, "birth_year")):
+def _profile_answer(text: str, folded: str, ctx: FamilyContext, t: Titles, today: date) -> FamilyAnswer | None:
+    for phrases, field_name, title in PROFILE_QUESTIONS:
+        if _has(folded, phrases) and (found := _profile_for(text, ctx, field_name)):
+            profile, name = found
+            value = getattr(profile, field_name).strip().rstrip(".")
+            whose = f" của {name}" if name else ""
+            return FamilyAnswer(_answer(title, f"Theo hồ sơ{whose} {t.child} đã ghi: {value}."))
+    if _has(folded, AGE_QUESTIONS) and (found := _profile_for(text, ctx, "birth_year")):
+        profile, name = found
         age = today.year - (profile.birth_year or today.year)
         return FamilyAnswer(
             _answer(
                 "Năm sinh",
-                f"Theo hồ sơ {t.child} đã ghi, {t.parent} sinh năm {profile.birth_year}, năm nay {age} tuổi.",
+                f"Theo hồ sơ {t.child} đã ghi, {name or t.parent} sinh năm {profile.birth_year}, năm nay {age} tuổi.",
             )
         )
     return None
@@ -254,7 +288,7 @@ def answer_from_family(text: str | None, ctx: FamilyContext, t: Titles, now: dat
         return _contact_answer(found, t)
     if appointment := _appointment_answer(folded, ctx, t, now):
         return appointment
-    return _profile_answer(folded, ctx, t, now.astimezone(VIETNAM).date())
+    return _profile_answer(text, folded, ctx, t, now.astimezone(VIETNAM).date())
 
 
 def context_lines(ctx: FamilyContext, t: Titles) -> list[str]:
@@ -262,6 +296,8 @@ def context_lines(ctx: FamilyContext, t: Titles) -> list[str]:
     lines = [f"- {c.relation or 'Người quen'} {c.name}: {c.phone}" for c in ctx.contacts]
     for member_id, profile in ctx.profiles.items():
         name = next((m.display_name for m in ctx.members if m.id == member_id), t.parent)
+        # Nói rõ của ai để trợ lý không lấy dị ứng của bố trả lời cho mẹ.
+        whose = "người đang hỏi" if member_id == ctx.asker.id else ctx.titles.get(member_id, t.parent)
         facts = [
             f"{label}: {value}"
             for label, value in (
@@ -272,6 +308,6 @@ def context_lines(ctx: FamilyContext, t: Titles) -> list[str]:
             if value
         ]
         if facts:
-            lines.append(f"- Hồ sơ {name}: " + "; ".join(facts))
+            lines.append(f"- Hồ sơ {name} ({whose}): " + "; ".join(facts))
     lines += [f"- Lịch hẹn {_when(a.starts_at)}: {a.title}" for a in ctx.appointments[:5]]
     return lines

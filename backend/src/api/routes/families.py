@@ -24,8 +24,9 @@ from src.schemas.family import (
 )
 from src.services import export, families, voice_proposals
 from src.services.alerts import enqueue_device_joined
-from src.services.families import Auth, family_members, members_with_devices, titles_for, voice_statuses
+from src.services.families import Auth, family_members, members_with_devices, title_of, titles_for, voice_statuses
 from src.services.settings import FamilySettings, FamilySettingsPatch, MemberSettings, MemberSettingsPatch
+from src.services.titles import rename_bare, title_in_name
 from src.services.voice import profiles as voice_profiles
 
 router = APIRouter(tags=["gia đình"])
@@ -84,7 +85,7 @@ async def pair(body: PairRequest, request: Request, session: SessionDep, contain
     family = await session.get(Family, member.family_id)
     token = await families.add_device(session, member, body.platform)
     members = await family_members(session, family.id)
-    session.add_all(enqueue_device_joined(member, members, titles_for(family, members)))
+    session.add_all(enqueue_device_joined(member, members, titles_for(family, members, member.id)))
     await session.commit()
     container.dispatcher.wake()
     return SessionOut(token=token, member=MemberOut.of(member, True), family=FamilyOut.of(family))
@@ -173,7 +174,7 @@ async def _answer_voice_proposal(approved: bool, auth: Auth, session, container)
         family.settings = proposed.model_dump()
         voice_proposals.approve_voices(family, await voice_proposals.ready_voices(session, family.id), utcnow())
     members = await family_members(session, family.id)
-    delivery = voice_proposals.answer_delivery(family, approved, members, titles_for(family, members))
+    delivery = voice_proposals.answer_delivery(family, approved, members, titles_for(family, members, auth.member.id))
     if delivery is not None:
         session.add(delivery)
     family.voice_proposal = None
@@ -210,6 +211,13 @@ async def update_family(body: UpdateFamilyRequest, auth: ChildDep, session: Sess
     # Đối tượng của auth nằm sẵn trong phiên này (get_auth dùng chung phiên của request).
     family = auth.family
     if body.parent_title:
+        parents = [m for m in await family_members(session, family.id) if m.role == "parent"]
+        for parent in parents:
+            # Nhà một bố hoặc mẹ thì cách gọi chung cũng là của người đó; nhà hai người thì giữ cách gọi riêng.
+            if len(parents) == 1:
+                parent.title = None
+            if parent.title is None:
+                parent.display_name = rename_bare(parent.display_name, body.parent_title)
         family.parent_title = body.parent_title
     if body.child_title:
         family.child_title = body.child_title
@@ -234,7 +242,10 @@ async def delete_family(auth: ChildDep, session: SessionDep, container: Containe
 
 @router.post("/members", status_code=201, response_model=MemberOut)
 async def add_member(body: CreateMemberRequest, auth: ChildDep, session: SessionDep) -> MemberOut:
-    member = Member(family_id=auth.family.id, role=body.role, display_name=body.display_name, phone=body.phone)
+    title = (body.title or title_in_name(body.display_name)) if body.role == "parent" else None
+    member = Member(
+        family_id=auth.family.id, role=body.role, display_name=body.display_name, title=title, phone=body.phone
+    )
     session.add(member)
     await session.commit()
     return MemberOut.of(member, False)
@@ -247,6 +258,9 @@ async def update_member(member_id: str, body: UpdateMemberRequest, auth: AuthDep
         raise HTTPException(status_code=403, detail="Việc này chỉ người con làm được.")
     if body.display_name is not None:
         member.display_name = body.display_name
+    if "title" in body.model_fields_set and member.role == "parent":
+        member.title = body.title
+        member.display_name = rename_bare(member.display_name, title_of(auth.family, member))
     if "phone" in body.model_fields_set:
         member.phone = body.phone
     await session.commit()

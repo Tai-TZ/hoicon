@@ -134,7 +134,9 @@ async def claim(event_id: str, auth: ChildDep, session: SessionDep, container: C
         )
     )
     members = await family_members(session, auth.family.id)
-    session.add_all(duty.claim_deliveries(event, auth.member, notified, titles_for(auth.family, members)))
+    session.add_all(
+        duty.claim_deliveries(event, auth.member, notified, titles_for(auth.family, members, event.asked_by))
+    )
     await session.commit()
     container.dispatcher.wake()
     return await _one(session, auth, event, container)

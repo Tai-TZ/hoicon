@@ -60,12 +60,17 @@ class Family(Base):
 
 class Member(Base):
     __tablename__ = "members"
-    __table_args__ = (CheckConstraint("role IN ('parent', 'child')", name="role"),)
+    __table_args__ = (
+        CheckConstraint("role IN ('parent', 'child')", name="role"),
+        CheckConstraint("title IN ('mẹ', 'bố', 'ông', 'bà')", name="title"),
+    )
 
     id: Mapped[str] = _id_column()
     family_id: Mapped[str] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), index=True)
     role: Mapped[str] = mapped_column(String(8))
     display_name: Mapped[str] = mapped_column(String(50))
+    # Cách gọi riêng của người bố mẹ này; rỗng thì theo cách gọi chung của gia đình (Family.parent_title).
+    title: Mapped[str | None] = mapped_column(String(8))
     phone: Mapped[str | None] = mapped_column(String(15))
     telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
     consented_at: Mapped[datetime | None] = mapped_column(UTCDateTime)

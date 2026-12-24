@@ -52,6 +52,7 @@ Lời cảnh báo bố mẹ tin nhất không phải của ngân hàng, mà là 
 - **Lời nhắn thoại**: con trả lời bằng giọng thật; máy bố mẹ phát to.
 - **Chọn giọng**: giọng của máy, một trong các giọng tiếng Việt có sẵn của máy chủ giọng (VieNeu có giọng ba miền), hoặc giọng của con. Con tự thu khoảng 30 giây, đồng ý, nghe thử, rồi mới bật; lời của người con nào được đọc bằng giọng người đó; luôn ghi rõ "giọng do máy tạo"; không bao giờ đọc cảnh báo hay chuyện tiền bạc.
 - **Con chỉnh máy bố mẹ từ xa**: giọng đọc, tốc độ đọc, cỡ chữ, có chuyển câu chưa trả lời được cho con không. Mỗi người con đặt được giờ yên tĩnh; cấp cứu vẫn báo ngay.
+- **Xưng hô riêng từng người**: nhà có cả bố và mẹ (hay ông và bà) thì con chọn cách gọi cho từng người. Máy của ai, cảnh báo về ai cũng gọi đúng người đó; chuyện chung cả nhà thì gọi "bố mẹ". Hỏi "tôi dị ứng thuốc gì" thì chỉ trả lời theo hồ sơ của chính người hỏi, không lấy hồ sơ của người kia.
 - **Tải dữ liệu gia đình**: người con tải một tệp HTML có đủ thông tin mọi người, câu hỏi và trả lời, thuốc, huyết áp, hỏi thăm, lịch hẹn, lời dặn, để giữ lại hoặc in ra đưa bác sĩ. Không kèm ảnh, bản ghi âm; không có khoá đăng nhập hay mã máy.
 - **Ghép máy bằng mã 6 số**: người con tạo gia đình trên máy mình, rồi nhập mã vào máy bố mẹ. Bố mẹ không phải đăng ký hay nhớ mật khẩu.
 - **Xưng hô theo từng nhà**: bố, mẹ, ông, bà; con hoặc cháu. Mọi câu chữ và giọng đọc theo đúng cách gọi đó.

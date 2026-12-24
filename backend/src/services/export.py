@@ -17,7 +17,8 @@ from src.core.security import Cipher
 from src.db.models import Appointment, Checkin, DoseLog, Event, Family, FamilyNote, Member, Prescription, Reply
 from src.services import blood_pressure, family_info
 from src.services.care import STATUS_WORDS
-from src.services.families import family_members
+from src.services.families import family_members, title_of
+from src.services.titles import cap
 
 BEGINNING = datetime(2000, 1, 1, tzinfo=UTC)
 RISK_WORDS = {"red": "Đỏ (nguy hiểm)", "yellow": "Vàng (cần xem lại)", "green": "Xanh"}
@@ -71,11 +72,11 @@ async def _rows(session: AsyncSession, model, family_id: str, *order) -> list:
     return list(await session.scalars(select(model).where(model.family_id == family_id).order_by(*order)))
 
 
-def _member(member: Member, cipher: Cipher) -> str:
+def _member(family: Family, member: Member, cipher: Cipher) -> str:
     profile = family_info.load_profile(member, cipher).model_dump(include=set(PROFILE_LABELS))
     return _item(
         member.display_name,
-        "Bố mẹ" if member.role == "parent" else "Con",
+        cap(title_of(family, member) if member.role == "parent" else family.child_title),
         _labelled("Số điện thoại", member.phone or ""),
         *(_labelled(label, str(profile[key] or "")) for key, label in PROFILE_LABELS.items()),
     )
@@ -126,7 +127,7 @@ async def render(session: AsyncSession, family: Family, cipher: Cipher, now: dat
         dose_days[dose.day].append(f"{dose.time} {DOSE_WORDS[dose.status]}")
 
     sections = [
-        _section("Người trong gia đình", (_member(m, cipher) for m in members)),
+        _section("Người trong gia đình", (_member(family, m, cipher) for m in members)),
         _section(
             "Danh bạ tin cậy",
             (_item(c.name, c.relation, c.phone, "Gọi khi khẩn cấp" if c.emergency else "", c.note) for c in contacts),

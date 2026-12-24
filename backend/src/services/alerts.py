@@ -205,7 +205,8 @@ class AlertDispatcher:
         for event in events:
             family = await session.get(Family, event.family_id)
             members = await family_members(session, event.family_id)
-            session.add_all(enqueue_event_alert(event, members, titles_for(family, members), kind="escalation"))
+            titles = titles_for(family, members, event.asked_by)
+            session.add_all(enqueue_event_alert(event, members, titles, kind="escalation"))
             event.escalated_at = now
         await session.flush()
 
@@ -260,9 +261,10 @@ class AlertDispatcher:
         image = await self.storage.get(event.image_key) if event and event.image_key else None
         family = await session.get(Family, delivery.family_id)
         members = await family_members(session, delivery.family_id)
+        titles = titles_for(family, members, event.asked_by if event else None)
         try:
             await self.telegram.send_alert(
-                member.telegram_chat_id, delivery.event_id or "", delivery.body, image, titles_for(family, members)
+                member.telegram_chat_id, delivery.event_id or "", delivery.body, image, titles
             )
         except Exception as e:
             self._retry(delivery, str(e), True, now)

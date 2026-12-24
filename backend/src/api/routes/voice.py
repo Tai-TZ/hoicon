@@ -210,7 +210,7 @@ async def voice_proposal_preview(auth: AuthDep, session: SessionDep, container: 
     if proposed is None:
         raise HTTPException(status_code=409, detail="Không có đề xuất nào đang chờ.")
     members = await family_members(session, auth.family.id)
-    titles = titles_for(auth.family, members)
+    titles = titles_for(auth.family, members, auth.member.id)
     profile, name = None, ""
     if proposed.voice == "child":
         # Giọng mới cần đồng ý trước, rồi tới giọng chính gia đình chọn. Chưa đồng ý nên không lọc approved_at.

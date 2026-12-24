@@ -187,7 +187,7 @@ async def _alert(
     session: AsyncSession, family: Family, parent: Member, stage: AlertStage, measured_at: datetime, now: datetime
 ) -> None:
     members = await family_members(session, family.id)
-    titles = titles_for(family, members)
+    titles = titles_for(family, members, parent.id)
     who = titles.Parent if parent.display_name == titles.parent else parent.display_name
     title, body = alert_text(stage, who, titles)
     note = late_note(measured_at, now)

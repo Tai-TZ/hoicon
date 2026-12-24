@@ -46,7 +46,8 @@ class DbTelegramBridge:
                     return None
             else:
                 event_id = await latest_event_id(session, family.id)
-            titles = titles_for(family, await family_members(session, family.id))
+                event = await session.get(Event, event_id) if event_id else None
+            titles = titles_for(family, await family_members(session, family.id), event.asked_by if event else None)
             try:
                 text = make_text(titles)
             except KeyError:

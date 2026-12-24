@@ -117,7 +117,7 @@ async def hand_off(session: AsyncSession, now: datetime) -> int:
         if child is None:
             continue
         before = next((m for m in members if m.id == last_member), None)
-        session.add_all(handoff_delivery(event, child, before, titles_for(family, members)))
+        session.add_all(handoff_delivery(event, child, before, titles_for(family, members, event.asked_by)))
         moved += 1
     await session.flush()
     return moved

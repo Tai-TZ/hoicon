@@ -37,7 +37,7 @@ async def report(
     event.content_reported_at = event.content_reported_at or now
     if first_time and member.role == "parent":
         members = await family_members(session, family.id)
-        titles = titles_for(family, members)
+        titles = titles_for(family, members, member.id)
         session.add_all(
             AlertDelivery(
                 family_id=family.id,

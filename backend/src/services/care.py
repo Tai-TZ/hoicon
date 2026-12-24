@@ -93,7 +93,7 @@ async def record_checkin(session: AsyncSession, family: Family, member: Member, 
     checkin.answered_at = now
     if status == "unwell" and previous != "unwell":
         members = await family_members(session, family.id)
-        session.add_all(checkin_alerts(member, status, members, titles_for(family, members), day))
+        session.add_all(checkin_alerts(member, status, members, titles_for(family, members, member.id), day))
     return checkin
 
 
@@ -293,8 +293,8 @@ class CareWorker:
         members = today.members[family.id]
         # Chỉ hỏi thăm bố mẹ đã có máy: chưa ghép máy thì "chưa trả lời" là chuyện đương nhiên, báo con chỉ gây ồn.
         silent = [m for m in members if m.role == "parent" and m.id in today.paired and m.id not in today.answered]
-        titles = titles_for(family, members)
         for parent in silent:
+            titles = titles_for(family, members, parent.id)
             session.add(Checkin(family_id=family.id, member_id=parent.id, day=today.day, status="missed"))
             session.add_all(checkin_alerts(parent, "missed", members, titles, today.day))
 

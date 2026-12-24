@@ -49,6 +49,11 @@ def run_migrations_offline() -> None:
 
 
 def _run_sync(connection: Connection) -> None:
+    if connection.dialect.name == "sqlite":
+        # Batch xoá bảng cũ rồi thay bằng bảng mới: khoá ngoại đang bật thì ON DELETE CASCADE xoá luôn dữ liệu ở bảng
+        # con (sửa bảng members là mất mọi máy đã ghép). Phải tắt trước khi mở giao dịch thì mới có tác dụng.
+        connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        connection.commit()
     configure(connection=connection)
     with context.begin_transaction():
         context.run_migrations()

@@ -14,14 +14,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.core.clock import utcnow
 from src.core.errors import AppError
 from src.core.security import Cipher, new_id
-from src.db.models import Event, Member
+from src.db.models import Event, Family, Member
 from src.services import events as event_queries
 from src.services import family_info, prescriptions
 from src.services import notes as family_notes
 from src.services.alerts import enqueue_event_alert
 from src.services.analysis.rules import AnalysisInput
 from src.services.analysis.service import AnalysisService
-from src.services.families import Auth, family_members, titles_for
+from src.services.families import Auth, family_members, title_of, titles_for
 from src.services.family_info import FamilyContext
 from src.services.media import decode_base64_media
 from src.services.settings import FamilySettings
@@ -53,7 +53,9 @@ def decode_image(image_base64: str | None, max_bytes: int) -> tuple[bytes, str] 
         ) from None
 
 
-async def family_context(session: AsyncSession, asker: Member, members: list[Member], cipher: Cipher) -> FamilyContext:
+async def family_context(
+    session: AsyncSession, family: Family, asker: Member, members: list[Member], cipher: Cipher
+) -> FamilyContext:
     now = utcnow()
     return FamilyContext(
         asker=asker,
@@ -63,6 +65,7 @@ async def family_context(session: AsyncSession, asker: Member, members: list[Mem
         appointments=await family_info.appointments_between(
             session, asker.family_id, now - timedelta(days=1), now + timedelta(days=30)
         ),
+        titles={m.id: title_of(family, m) for m in members if m.role == "parent"},
     )
 
 
@@ -98,8 +101,8 @@ async def ask(
 
     thread_id = request.thread_id or new_id()
     members = await family_members(session, family.id)
-    titles = titles_for(family, members)
-    context = await family_context(session, member, members, cipher)
+    titles = titles_for(family, members, member.id)
+    context = await family_context(session, family, member, members, cipher)
     phones = {m.phone for m in members if m.phone} | {c.phone for c in context.contacts}
     outcome = await analysis.analyze(
         session,

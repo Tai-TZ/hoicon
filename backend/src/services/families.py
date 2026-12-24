@@ -10,7 +10,7 @@ from src.core.clock import utcnow
 from src.core.security import hash_token, keyed_hash, new_device_token, new_pairing_code
 from src.db.models import Device, Family, Member, PairingCode, VoiceProfile
 from src.services.storage import FileStorage
-from src.services.titles import Titles
+from src.services.titles import Titles, together
 from src.services.voice import profiles as voice_profiles
 from src.services.voice.base import CloneProvider
 
@@ -38,9 +38,20 @@ async def family_members(session: AsyncSession, family_id: str) -> list[Member]:
     return list(rows)
 
 
-def titles_for(family: Family, members: list[Member]) -> Titles:
+def title_of(family: Family, parent: Member) -> str:
+    return parent.title or family.parent_title
+
+
+def titles_for(family: Family, members: list[Member], about: str | None = None) -> Titles:
+    """Cách xưng hô khi nói với (hoặc về) người có mã `about`.
+
+    Không nói rõ ai, hoặc người đó là con, thì là chuyện chung: nhà có cả bố và mẹ gọi "bố mẹ".
+    """
     child = next((m for m in members if m.role == "child"), None)
-    return Titles(parent=family.parent_title, child=family.child_title, child_name=child.display_name if child else "")
+    parents = [m for m in members if m.role == "parent"]
+    subject = [m for m in parents if m.id == about] or parents
+    parent = together([title_of(family, m) for m in subject]) or family.parent_title
+    return Titles(parent=parent, child=family.child_title, child_name=child.display_name if child else "")
 
 
 async def members_with_devices(session: AsyncSession, member_ids: list[str]) -> set[str]:
