@@ -12,6 +12,7 @@ import { useNow } from '@/hooks/use-now';
 import { useTitles } from '@/hooks/use-titles';
 import { createPairingCode, errorMessage } from '@/lib/api';
 import { clock } from '@/lib/format';
+import { whichParent } from '@/lib/honorific';
 import { useSession } from '@/lib/session';
 import type { PairingCode } from '@/types/api';
 
@@ -25,7 +26,7 @@ export default function PairScreen() {
   const router = useRouter();
   const { memberId } = useLocalSearchParams<{ memberId: string }>();
   const { members, refresh } = useSession();
-  const t = useTitles();
+  const t = useTitles(memberId);
   const now = useNow();
   const member = members.find((m) => m.id === memberId);
   // Người này chưa có máy lúc mở màn hình: khi `has_device` thành true nghĩa là vừa ghép xong.
@@ -57,7 +58,7 @@ export default function PairScreen() {
   useFocusedPolling(refresh, CHECK_PAIRED_MS, !!code && !expired && !paired);
 
   const isParent = member?.role === 'parent';
-  const who = isParent ? t.parent : (member?.display_name ?? 'người này');
+  const who = isParent ? whichParent(t, memberId) : (member?.display_name ?? 'người này');
 
   if (paired) {
     return (

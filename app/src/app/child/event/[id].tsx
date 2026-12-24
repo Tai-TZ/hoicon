@@ -17,7 +17,7 @@ import { Colors, FontSize, RiskTheme, Spacing } from '@/constants/theme';
 import { useTitles } from '@/hooks/use-titles';
 import { errorMessage, getEvent, markSeen } from '@/lib/api';
 import { clock, when } from '@/lib/format';
-import { askerLabel, callbackTo, type Titles } from '@/lib/honorific';
+import { askerLabel, callbackTo, titlesAbout, type Titles } from '@/lib/honorific';
 import { useSession } from '@/lib/session';
 import { call } from '@/lib/speak';
 import type { AskEvent } from '@/types/api';
@@ -28,7 +28,7 @@ const ANALYZER_LABEL: Record<AskEvent['analyzer'], string> = { rules: 'theo lu�
 export default function EventDetail() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const t = useTitles();
+  const everyone = useTitles();
   const { member: self, members } = useSession();
   const manyChildren = members.filter((m) => m.role === 'child').length > 1;
   const [event, setEvent] = useState<AskEvent | null>(null);
@@ -70,6 +70,8 @@ export default function EventDetail() {
     );
   }
 
+  // Cả màn hình nói về người đã hỏi: bố hỏi thì mọi câu ghi "bố".
+  const t = titlesAbout(everyone, event.asked_by);
   const risk = RiskTheme[event.risk];
   const callback = callbackTo(event.asked_by, t);
   const urgent = event.risk === 'red';

@@ -1,12 +1,18 @@
 import type { ChildTitle, Family, Member, ParentTitle } from '@/types/api';
 
+/** Một người bố mẹ, cách gọi đã tính sẵn (riêng của người đó, không có thì theo cách gọi chung). */
+export type Parent = Member & { title: ParentTitle };
+
 /**
  * Cách xưng hô trong gia đình. Mọi chữ hiện ra và câu đọc to đều lấy từ đây,
  * không viết cứng "mẹ" hay "con".
  */
 export interface Titles {
-  /** "mẹ", "bố", "ông", "bà" */
-  parent: ParentTitle;
+  /**
+   * Trên máy bố mẹ: cách gọi đúng người dùng máy. Trên máy con: "mẹ", hoặc "bố mẹ" khi nhà có cả hai; nói về một
+   * người thì dùng `titlesAbout`.
+   */
+  parent: string;
   /** "Mẹ" — đầu câu */
   Parent: string;
   /** "con", "cháu" */
@@ -15,18 +21,17 @@ export interface Titles {
   Child: string;
   /** Tên người con đầu tiên trong gia đình (người tạo gia đình). */
   childName: string | null;
-  /** Tên bố mẹ, ví dụ "Lan"; trùng cách gọi khi chưa nhập tên. */
-  parentName: string | null;
   /** Số để bố mẹ bấm "Gọi con". */
   childPhone: string | null;
   /** Số để con bấm "Gọi mẹ". */
   parentPhone: string | null;
   children: Member[];
-  parents: Member[];
+  parents: Parent[];
 }
 
 export const PARENT_TITLES: readonly ParentTitle[] = ['mẹ', 'bố', 'ông', 'bà'];
 export const CHILD_TITLES: readonly ChildTitle[] = ['con', 'cháu'];
+const PARTNER: Record<ParentTitle, ParentTitle> = { mẹ: 'bố', bố: 'mẹ', ông: 'bà', bà: 'ông' };
 
 export function capitalize(word: string): string {
   return word ? word.charAt(0).toLocaleUpperCase('vi') + word.slice(1) : word;
@@ -34,18 +39,29 @@ export function capitalize(word: string): string {
 
 const byJoined = (a: Member, b: Member) => a.created_at.localeCompare(b.created_at);
 
-export function titlesOf(family: Family | null, members: readonly Member[]): Titles {
-  const parent = family?.parent_title ?? 'mẹ';
+/** Gọi chung: "bố mẹ", "ông bà"; mọi người cùng cách gọi thì giữ nguyên (giống `together` ở máy chủ). */
+function together(titles: readonly ParentTitle[]): string {
+  const distinct = [...new Set(titles)];
+  if (distinct.length === 2 && PARTNER[distinct[0]] === distinct[1]) return distinct.includes('mẹ') ? 'bố mẹ' : 'ông bà';
+  return distinct.join(' và ');
+}
+
+/** `self`: người đang dùng máy. Là bố mẹ thì mọi câu trên máy đó gọi đúng người đó. */
+export function titlesOf(family: Family | null, members: readonly Member[], self: Member | null = null): Titles {
+  const common = family?.parent_title ?? 'mẹ';
   const child = family?.child_title ?? 'con';
   const children = members.filter((m) => m.role === 'child').sort(byJoined);
-  const parents = members.filter((m) => m.role === 'parent').sort(byJoined);
+  const parents = members
+    .filter((m) => m.role === 'parent')
+    .sort(byJoined)
+    .map((m) => ({ ...m, title: m.title ?? common }));
+  const parent = self?.role === 'parent' ? (self.title ?? common) : together(parents.map((p) => p.title)) || common;
   return {
     parent,
     Parent: capitalize(parent),
     child,
     Child: capitalize(child),
     childName: children[0]?.display_name ?? null,
-    parentName: parents[0]?.display_name ?? null,
     childPhone: children.find((m) => m.phone)?.phone ?? null,
     parentPhone: parents.find((m) => m.phone)?.phone ?? null,
     children,
@@ -53,40 +69,64 @@ export function titlesOf(family: Family | null, members: readonly Member[]): Tit
   };
 }
 
-/** Tên đã là cách gọi sẵn: "Bố", "Ông Tư". Nhà có cả bố và mẹ thì người thứ hai hay được ghi tên như vậy. */
-function hasOwnTitle(name: string): boolean {
-  const first = name.split(/\s+/)[0].toLocaleLowerCase('vi');
-  return (PARENT_TITLES as readonly string[]).includes(first);
+function findParent(t: Pick<Titles, 'parents'>, who: string | null | undefined): Parent | undefined {
+  const key = who?.trim();
+  return key ? t.parents.find((p) => p.id === key || p.display_name === key) : undefined;
 }
 
-/** Cách gọi một người bố mẹ, viết thường: "mẹ Lan" khi đã có tên riêng, "mẹ" hay "bố" khi tên chỉ là cách gọi. */
-function labelOfParent(name: string | null, t: Pick<Titles, 'parent'>): string {
-  const trimmed = name?.trim();
-  if (!trimmed) return t.parent;
-  return hasOwnTitle(trimmed) ? trimmed.charAt(0).toLocaleLowerCase('vi') + trimmed.slice(1) : `${t.parent} ${trimmed}`;
+/** Cách xưng hô khi nói về một người bố mẹ (mã hoặc tên). Không tìm thấy (con tự thử) thì giữ cách gọi chung. */
+export function titlesAbout(t: Titles, who: string | null | undefined): Titles {
+  const parent = findParent(t, who);
+  return parent ? { ...t, parent: parent.title, Parent: capitalize(parent.title) } : t;
 }
 
-/** "mẹ Lan" khi đã có tên riêng, "mẹ" khi tên chỉ là cách gọi. */
-export function parentLabel(t: Pick<Titles, 'parent' | 'parentName'>): string {
-  return labelOfParent(t.parentName, t);
+/** Cách gọi nằm sẵn trong tên: "Bố", "Ông Tư". */
+function titleInName(name: string): ParentTitle | undefined {
+  const first = name.trim().toLocaleLowerCase('vi').split(/\s+/)[0];
+  return PARENT_TITLES.find((title) => title === first);
+}
+
+/** Cách gọi điền sẵn khi thêm người bố mẹ: theo tên vừa nhập, chưa rõ thì nhà đã có mẹ, người mới thường là bố. */
+export function suggestTitle(name: string, t: Pick<Titles, 'parents'>): ParentTitle {
+  const first = t.parents[0]?.title;
+  return titleInName(name) ?? (first ? PARTNER[first] : 'mẹ');
+}
+
+/** Cách gọi một người, viết thường: "mẹ Lan" khi có tên riêng; tên đã là cách gọi ("Bố", "Ông Tư") thì giữ nguyên. */
+function labelOfParent(parent: Parent): string {
+  const name = parent.display_name.trim();
+  if (!titleInName(name)) return `${parent.title} ${name}`;
+  return name.includes(' ') ? name.charAt(0).toLocaleLowerCase('vi') + name.slice(1) : parent.title;
+}
+
+/** Nói về một người trong câu: nhà một người thì "mẹ", nhà nhiều người thì kèm tên cho rõ: "bố Tâm". */
+export function whichParent(t: Pick<Titles, 'parent' | 'parents'>, who: string | null | undefined): string {
+  const parent = t.parents.length > 1 ? findParent(t, who) : undefined;
+  return parent ? labelOfParent(parent) : (t.parents[0]?.title ?? t.parent);
+}
+
+/** Dòng phụ ở đầu thẻ Cảnh báo: "mẹ Lan". Không có gì thêm ngoài cách gọi, hoặc nhà có nhiều người, thì null. */
+export function parentLabel(t: Pick<Titles, 'parents'>): string | null {
+  if (t.parents.length !== 1) return null;
+  const label = labelOfParent(t.parents[0]);
+  return label === t.parents[0].title ? null : label;
 }
 
 /**
  * Gọi lại cho đúng người đã hỏi: nhà có cả bố và mẹ thì bố hỏi phải gọi bố. Người đó chưa có số (hoặc không rõ ai hỏi)
  * thì gọi người bố mẹ đầu tiên có số, và nhãn nút nói rõ là ai.
  */
-export function callbackTo(askedBy: string | null, t: Pick<Titles, 'parent' | 'parents'>): { label: string; phone: string } | null {
-  const withPhone = t.parents.filter((p) => p.phone);
-  const who = withPhone.find((p) => p.display_name === askedBy?.trim()) ?? withPhone[0];
+export function callbackTo(askedBy: string | null, t: Pick<Titles, 'parents'>): { label: string; phone: string } | null {
+  const asker = findParent(t, askedBy);
+  const who = asker?.phone ? asker : t.parents.find((p) => p.phone);
   if (!who?.phone) return null;
-  return { label: t.parents.length > 1 ? labelOfParent(who.display_name, t) : t.parent, phone: who.phone };
+  return { label: t.parents.length > 1 ? labelOfParent(who) : who.title, phone: who.phone };
 }
 
 /** Ai đã hỏi, để hiện trên máy con: "Mẹ", "Mẹ Lan", hoặc tên người con khác (khi con tự thử). */
-export function askerLabel(askedBy: string | null, t: Pick<Titles, 'parent' | 'Parent' | 'parents'>): string {
-  const name = askedBy?.trim();
-  if (!name || name.toLocaleLowerCase('vi') === t.parent) return t.Parent;
-  return t.parents.some((p) => p.display_name === name) ? capitalize(labelOfParent(name, t)) : name;
+export function askerLabel(askedBy: string | null, t: Pick<Titles, 'Parent' | 'parents'>): string {
+  const parent = findParent(t, askedBy);
+  return parent ? capitalize(labelOfParent(parent)) : askedBy?.trim() || t.Parent;
 }
 
 /** Tên người con khi gia đình có nhiều con, để bố mẹ biết ai trả lời: "Con Minh". */

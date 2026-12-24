@@ -14,6 +14,7 @@ import { useNow } from '@/hooks/use-now';
 import { useStore } from '@/hooks/use-store';
 import { useTitles } from '@/hooks/use-titles';
 import { checkinStore, syncCheckins } from '@/lib/checkins';
+import { capitalize, titlesAbout, whichParent } from '@/lib/honorific';
 import { useSession } from '@/lib/session';
 
 /** Thẻ "Gia đình": người trong nhà, ghép máy, cách xưng hô, và lối vào Cài đặt. */
@@ -64,8 +65,8 @@ export default function FamilyTab() {
           key={parent.id}
           icon="pressure"
           seed={53 + index}
-          title={`Sổ huyết áp của ${parents.length > 1 ? parent.display_name : t.parent}`}
-          why={`${parents.length > 1 ? parent.display_name : t.Parent} tự nhập số vừa đo. Số rất cao thì bạn được báo ngay.`}
+          title={`Sổ huyết áp của ${whichParent(t, parent.id)}`}
+          why={`${capitalize(whichParent(t, parent.id))} tự nhập số vừa đo. Số rất cao thì bạn được báo ngay.`}
           onPress={() => router.push({ pathname: '/child/pressure/[memberId]', params: { memberId: parent.id } })}
         />
       ))}
@@ -78,8 +79,8 @@ export default function FamilyTab() {
           key={parent.id}
           icon="medical"
           seed={31 + index}
-          title={parents.length > 1 ? `Hồ sơ của ${parent.display_name}` : `Hồ sơ của ${t.parent}`}
-          why={`Bệnh, dị ứng, nơi khám quen… Hỏi Con trả lời ngay khi ${t.parent} hỏi, và hiện trên thẻ Thông tin để đưa người giúp.`}
+          title={`Hồ sơ của ${whichParent(t, parent.id)}`}
+          why={`Bệnh, dị ứng, nơi khám quen… Hỏi Con trả lời ngay khi ${titlesAbout(t, parent.id).parent} hỏi, và hiện trên thẻ Thông tin để đưa người giúp.`}
           onPress={() => router.push({ pathname: '/child/profile/[memberId]', params: { memberId: parent.id } })}
         />
       ))}
@@ -103,7 +104,7 @@ export default function FamilyTab() {
           <View style={styles.flex}>
             <Txt weight="bold">Cách xưng hô</Txt>
             <Txt size={FontSize.small} color={Colors.textMuted}>
-              Hỏi Con gọi bố mẹ là “{t.parent}”, gọi bạn là “{t.child}”.
+              Hỏi Con gọi {t.parents.length > 1 ? t.parents.map((p) => `${p.display_name} là “${p.title}”`).join(', ') : `bố mẹ là “${t.parent}”`}, gọi bạn là “{t.child}”.
             </Txt>
           </View>
           <SmallButton label="Đổi" icon="edit" onPress={() => router.push('/child/titles')} />

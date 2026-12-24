@@ -77,6 +77,8 @@ export interface Member {
   id: string;
   role: Role;
   display_name: string;
+  /** Cách gọi riêng của bố mẹ này; trống thì theo cách gọi chung (`family.parent_title`). */
+  title?: ParentTitle | null;
   phone: string | null;
   telegram_linked: boolean;
   has_device: boolean;

@@ -13,6 +13,7 @@ import { deleteBloodPressure, errorMessage, listBloodPressures } from '@/lib/api
 import { BLOOD_PRESSURE_DAYS, LEVEL_LABEL } from '@/lib/blood-pressure';
 import { confirm } from '@/lib/confirm';
 import { clock, fullDate, when } from '@/lib/format';
+import { whichParent } from '@/lib/honorific';
 import type { BloodPressureEntry, BloodPressureLevel } from '@/types/api';
 
 const LEVEL_COLOR: Record<BloodPressureLevel, string> = {
@@ -27,8 +28,8 @@ const numbers = ({ reading }: BloodPressureEntry) => `${reading.systolic}/${read
 /** Sổ huyết áp của bố mẹ trên máy con: biểu đồ, từng lần đo, và gửi cả sổ cho bác sĩ. */
 export default function PressureScreen() {
   const { memberId } = useLocalSearchParams<{ memberId: string }>();
-  const t = useTitles();
-  const name = t.parents.length > 1 ? (t.parents.find((p) => p.id === memberId)?.display_name ?? t.parent) : t.parent;
+  const t = useTitles(memberId);
+  const name = whichParent(t, memberId);
   // Không giữ bản sao trên máy con: đây là số sức khoẻ của người khác.
   const [entries, setEntries] = useState<BloodPressureEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);

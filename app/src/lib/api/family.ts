@@ -57,11 +57,14 @@ export function deleteFamily(): Promise<void> {
   return request<void>('/family', { method: 'DELETE' });
 }
 
-export function addMember(input: { role: Role; display_name: string; phone?: string | null }): Promise<Member> {
+export function addMember(input: { role: Role; display_name: string; title?: ParentTitle; phone?: string | null }): Promise<Member> {
   return request<Member>('/members', { method: 'POST', body: input });
 }
 
-export function updateMember(id: string, input: { display_name?: string; phone?: string | null }): Promise<Member> {
+export function updateMember(
+  id: string,
+  input: { display_name?: string; title?: ParentTitle; phone?: string | null },
+): Promise<Member> {
   return request<Member>(`/members/${encodeURIComponent(id)}`, { method: 'PATCH', body: input });
 }
 

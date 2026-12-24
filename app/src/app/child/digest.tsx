@@ -12,6 +12,7 @@ import { useTitles } from '@/hooks/use-titles';
 import { errorMessage, getDigest } from '@/lib/api';
 import { CHECKIN_LABEL } from '@/lib/checkins';
 import { clock, longDate } from '@/lib/format';
+import { capitalize, whichParent } from '@/lib/honorific';
 import type { CheckinStatus, Digest } from '@/types/api';
 
 const STATUS_COLOR: Record<CheckinStatus, string> = {
@@ -127,7 +128,7 @@ export default function DigestScreen() {
               digest.checkins.map((c) => (
                 <View key={c.member_id} style={styles.row}>
                   <Txt weight="semibold" style={styles.flex}>
-                    {t.parents.length > 1 ? c.name : t.Parent}
+                    {capitalize(whichParent(t, c.member_id))}
                   </Txt>
                   <Chip label={CHECKIN_LABEL[c.status]} color={STATUS_COLOR[c.status]} border={STATUS_COLOR[c.status]} />
                 </View>

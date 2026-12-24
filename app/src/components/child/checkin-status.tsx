@@ -4,7 +4,7 @@ import { Chip, Txt } from '@/components/ui';
 import { Colors, FontSize, Riso, Spacing } from '@/constants/theme';
 import { CHECKIN_DAYS, CHECKIN_LABEL } from '@/lib/checkins';
 import { minutesOf } from '@/lib/format';
-import type { Titles } from '@/lib/honorific';
+import { capitalize, whichParent, type Titles } from '@/lib/honorific';
 import { dayBefore, vietnamNow } from '@/lib/vn-time';
 import type { Checkin, CheckinStatus, Member } from '@/types/api';
 
@@ -17,7 +17,8 @@ const STATUS_COLOR: Record<CheckinStatus, string> = {
 };
 
 function who(t: Titles, parent: Member): string {
-  return t.parents.length > 1 ? parent.display_name : `Sáng nay ${t.parent}`;
+  const name = whichParent(t, parent.id);
+  return t.parents.length > 1 ? capitalize(name) : `Sáng nay ${name}`;
 }
 
 /**
@@ -88,10 +89,10 @@ export function CheckinStrip({ t, list, now }: { t: Titles; list: readonly Check
         const byDay = new Map(list.filter((c) => c.member_id === parent.id).map((c) => [c.day, c.status]));
         const summary = spokenDays(days, byDay, today);
         return (
-          <View key={parent.id} style={styles.parentRow} accessible accessibilityLabel={`${parent.display_name}. ${summary}`}>
+          <View key={parent.id} style={styles.parentRow} accessible accessibilityLabel={`${capitalize(whichParent(t, parent.id))}. ${summary}`}>
             {t.parents.length > 1 && (
               <Txt size={FontSize.small} weight="semibold">
-                {parent.display_name}
+                {capitalize(whichParent(t, parent.id))}
               </Txt>
             )}
             <View style={styles.dots}>

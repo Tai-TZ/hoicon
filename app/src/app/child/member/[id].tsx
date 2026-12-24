@@ -7,11 +7,13 @@ import { Field, OptionGroup } from '@/components/form';
 import { BigButton, TextLink, Txt } from '@/components/ui';
 import { ROLE_LABEL } from '@/constants/labels';
 import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
+import { useTitles } from '@/hooks/use-titles';
 import { addMember, errorMessage, removeMember, updateMember } from '@/lib/api';
 import { confirm } from '@/lib/confirm';
+import { capitalize, PARENT_TITLES, suggestTitle } from '@/lib/honorific';
 import { looksLikePhone, phoneOrNull } from '@/lib/phone';
 import { useSession } from '@/lib/session';
-import type { Role } from '@/types/api';
+import type { ParentTitle, Role } from '@/types/api';
 
 const ROLES: readonly Role[] = ['parent', 'child'];
 
@@ -20,14 +22,20 @@ export default function MemberScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { members, member: self, refresh } = useSession();
+  const t = useTitles();
   const existing = members.find((m) => m.id === id) ?? null;
   const isNew = id === 'new';
   const [role, setRole] = useState<Role>('parent');
   const [name, setName] = useState(existing?.display_name ?? '');
+  // null: chưa bấm chọn, theo cách gọi đang dùng (người cũ) hoặc đoán từ tên (người mới).
+  const [chosenTitle, setChosenTitle] = useState<ParentTitle | null>(null);
   const [phone, setPhone] = useState(existing?.phone ?? '');
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isParent = (existing?.role ?? role) === 'parent';
+  const title = chosenTitle ?? t.parents.find((p) => p.id === id)?.title ?? suggestTitle(name, t);
 
   const nameError = name.trim() ? null : 'Nhập tên.';
   const phoneError = !phone.trim() || looksLikePhone(phone) ? null : 'Số điện thoại chưa đúng.';
@@ -37,7 +45,12 @@ export default function MemberScreen() {
     setError(null);
     if (nameError || phoneError || busy) return;
     setBusy(true);
-    const body = { display_name: name.trim(), phone: phoneOrNull(phone) };
+    const body = {
+      display_name: name.trim(),
+      phone: phoneOrNull(phone),
+      // Người cũ không đổi cách gọi thì không gửi, để vẫn theo cách gọi chung của gia đình.
+      ...(isParent && (isNew || chosenTitle) ? { title } : {}),
+    };
     (isNew ? addMember({ role, ...body }) : updateMember(id, body))
       .then(async (saved) => {
         await refresh();
@@ -90,11 +103,14 @@ export default function MemberScreen() {
         label="Tên"
         value={name}
         onChangeText={setName}
-        placeholder={role === 'parent' ? 'Ví dụ: Lan' : 'Ví dụ: Hà'}
+        placeholder={isParent ? 'Ví dụ: Lan' : 'Ví dụ: Hà'}
         autoCapitalize="words"
         maxLength={50}
         error={showErrors ? nameError : null}
       />
+      {isParent && (
+        <OptionGroup label="Hỏi Con gọi người này là" options={PARENT_TITLES} value={title} onChange={setChosenTitle} format={capitalize} />
+      )}
       <Field
         label="Số điện thoại"
         value={phone}

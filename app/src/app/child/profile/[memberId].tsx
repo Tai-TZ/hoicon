@@ -10,7 +10,7 @@ import { BigButton, Card, Icon, Txt } from '@/components/ui';
 import { Colors, FontSize, Spacing, Touch } from '@/constants/theme';
 import { useTitles } from '@/hooks/use-titles';
 import { errorMessage, getProfile, updateProfile } from '@/lib/api';
-import { useSession } from '@/lib/session';
+import { whichParent } from '@/lib/honorific';
 import type { ProfileInput } from '@/types/api';
 
 const BLOOD_TYPES = ['', 'O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'] as const;
@@ -32,11 +32,9 @@ const EMPTY: ProfileInput = {
  */
 export default function ProfileEditor() {
   const router = useRouter();
-  const t = useTitles();
   const { memberId } = useLocalSearchParams<{ memberId: string }>();
-  const { members } = useSession();
-  const member = members.find((m) => m.id === memberId);
-  const who = t.parents.length > 1 && member ? member.display_name : t.parent;
+  const t = useTitles(memberId);
+  const who = whichParent(t, memberId);
   const [form, setForm] = useState<ProfileInput | null>(null);
   const [year, setYear] = useState('');
   const [busy, setBusy] = useState(false);

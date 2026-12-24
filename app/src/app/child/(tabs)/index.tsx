@@ -19,7 +19,7 @@ import { useStore } from '@/hooks/use-store';
 import { useTitles } from '@/hooks/use-titles';
 import { errorMessage, listEvents } from '@/lib/api';
 import { checkinStore, syncCheckins } from '@/lib/checkins';
-import { callbackTo, capitalize, parentLabel } from '@/lib/honorific';
+import { callbackTo, capitalize, parentLabel, whichParent } from '@/lib/honorific';
 import { call } from '@/lib/speak';
 import type { AskEvent } from '@/types/api';
 
@@ -111,6 +111,8 @@ export default function AlertsTab() {
   const unseenRed = attention.filter((e) => e.risk === 'red' && !e.seen_at).length;
   const unpaired = t.parents.filter((p) => !p.has_device);
   const callback = callbackTo(null, t);
+  const name = parentLabel(t);
+  const toPair = unpaired.length === 1 ? whichParent(t, unpaired[0].id) : t.parent;
   const showCheckin = settings.checkin_enabled && t.parents.length > 0;
 
   return (
@@ -121,7 +123,7 @@ export default function AlertsTab() {
       header={
         <TabHeader
           title="Cảnh báo"
-          subtitle={parentLabel(t) === t.parent ? undefined : capitalize(parentLabel(t))}
+          subtitle={name ? capitalize(name) : undefined}
           right={callback ? <SmallButton label={`Gọi ${callback.label}`} icon="phone" onPress={() => call(callback.phone)} /> : undefined}
         />
       }>
@@ -135,14 +137,14 @@ export default function AlertsTab() {
 
       {unpaired.length > 0 && (
         <Card color={Colors.primarySoft}>
-          <Txt weight="bold">Bước tiếp theo: ghép máy của {t.parent}</Txt>
+          <Txt weight="bold">Bước tiếp theo: ghép máy của {toPair}</Txt>
           <Txt size={FontSize.small} color={Colors.textMuted}>
-            Tạo mã 6 số rồi nhập trên máy của {t.parent}. Mã dùng được 15 phút.
+            Tạo mã 6 số rồi nhập trên máy của {toPair}. Mã dùng được 15 phút.
           </Txt>
           {unpaired.map((member) => (
             <SmallButton
               key={member.id}
-              label={unpaired.length > 1 ? `Ghép máy của ${member.display_name}` : `Ghép máy của ${t.parent}`}
+              label={`Ghép máy của ${whichParent(t, member.id)}`}
               icon="key"
               tone="primary"
               onPress={() => router.push({ pathname: '/child/pair/[memberId]', params: { memberId: member.id } })}

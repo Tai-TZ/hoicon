@@ -13,6 +13,7 @@ import { createAppointment, deleteAppointment, errorMessage, updateAppointment }
 import { confirm } from '@/lib/confirm';
 import { appointmentStore, syncAppointments } from '@/lib/family-info';
 import { isoWithOffset } from '@/lib/format';
+import { whichParent } from '@/lib/honorific';
 import { DEFAULT_REMINDERS, MAX_REMINDERS, REMINDER_OPTIONS, reminderLabel } from '@/lib/reminder-options';
 import type { AppointmentInput } from '@/types/api';
 
@@ -42,6 +43,7 @@ export default function AppointmentEditor() {
   const [error, setError] = useState<string | null>(null);
 
   const now = useNow();
+  const whose = whichParent(t, memberId);
   const titleError = title.trim() ? null : 'Nhập việc cần làm, ví dụ “Tái khám tim”.';
 
   const toggleReminder = (minutes: number) =>
@@ -72,7 +74,7 @@ export default function AppointmentEditor() {
   const remove = async () => {
     const ok = await confirm({
       title: 'Xoá lịch hẹn này?',
-      message: `Máy của ${t.parent} sẽ thôi nhắc lịch này.`,
+      message: `Máy của ${whose} sẽ thôi nhắc lịch này.`,
       confirmLabel: 'Xoá',
       destructive: true,
     });
@@ -116,7 +118,7 @@ export default function AppointmentEditor() {
       <Field label="Ghi chú" value={note} onChangeText={setNote} placeholder="Ví dụ: Nhịn ăn sáng, mang sổ khám" maxLength={300} multiline />
 
       <View style={styles.field}>
-        <Txt weight="semibold">Nhắc {t.parent} trước (tối đa {MAX_REMINDERS} lần)</Txt>
+        <Txt weight="semibold">Nhắc {whose} trước (tối đa {MAX_REMINDERS} lần)</Txt>
         <View style={styles.options}>
           {REMINDER_OPTIONS.map((minutes) => {
             const active = reminders.includes(minutes);

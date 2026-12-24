@@ -7,7 +7,7 @@ import { Card, Chip, Icon, TextLink, Txt } from '@/components/ui';
 import { KIND_LABEL } from '@/constants/labels';
 import { Colors, FontSize, RiskTheme, Spacing } from '@/constants/theme';
 import { when } from '@/lib/format';
-import { askerLabel, type Titles } from '@/lib/honorific';
+import { askerLabel, titlesAbout, type Titles } from '@/lib/honorific';
 import { isPlainQuestion } from '@/lib/quick-replies';
 import type { AskEvent } from '@/types/api';
 
@@ -43,6 +43,7 @@ export function EventCard({
   const attention = needsAttention(event);
   const summary = summaryOf(event);
   const question = isPlainQuestion(event) ? event.question_text : null;
+  const asker = titlesAbout(t, event.asked_by);
   return (
     // Cả thẻ bấm được, nhưng không gộp thành một nút: trình đọc màn hình phải thấy từng nút trả lời bên trong.
     <Pressable accessible={false} onPress={onOpen}>
@@ -78,7 +79,7 @@ export function EventCard({
               <Icon name="chevron" size={14} color={Colors.primary} />
             </Pressable>
           </View>
-          {attention && <QuickReplies event={event} t={t} sentText={sentText} disabled={replying} onSend={onReply} />}
+          {attention && <QuickReplies event={event} t={asker} sentText={sentText} disabled={replying} onSend={onReply} />}
           {attention && !sentText && (
             <TextLink label="Viết hoặc nói câu trả lời khác" size={FontSize.small} onPress={onOpen} />
           )}
