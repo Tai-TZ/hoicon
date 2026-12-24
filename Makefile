@@ -6,7 +6,7 @@ help:
 	@echo "make backend     Chạy backend (cổng 8000, SQLite, tự nạp lại khi sửa code)"
 	@echo "make backend-docker  Chạy backend kèm Postgres bằng Docker, giống môi trường thật"
 	@echo "make app         Chạy Metro cho app (dùng với simulator hoặc iPhone đã cài bản debug)"
-	@echo "make check       Kiểm tra toàn bộ: lint + test backend, typecheck + lint app"
+	@echo "make check       Kiểm tra toàn bộ: lint + test backend, typecheck + lint + test app"
 	@echo "make test-postgres  Chạy test backend trên Postgres thật (cần Docker)"
 	@echo "make ios-sim     Build và mở app trên simulator"
 	@echo "make ios-device  Build bản Release lên iPhone đang cắm vào Mac"

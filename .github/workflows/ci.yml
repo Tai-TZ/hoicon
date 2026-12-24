@@ -1,5 +1,5 @@
 # Kiểm tra mỗi lần đẩy code và mỗi pull request: lint + test backend (SQLite và Postgres thật),
-# build image Docker, typecheck + lint app.
+# build image Docker, typecheck + lint + test app.
 name: CI
 
 on:

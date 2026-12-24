@@ -10,7 +10,7 @@ Makefile   Lệnh chung, chạy ở thư mục gốc
 
 ## Trước khi báo xong việc
 
-Chạy `make check` ở thư mục gốc và sửa cho tới khi qua. Lệnh này chạy lint, kiểm tra định dạng và test của backend, rồi typecheck và lint của app.
+Chạy `make check` ở thư mục gốc và sửa cho tới khi qua. Lệnh này chạy lint, kiểm tra định dạng và test của backend, rồi typecheck, lint và test của app.
 
 ## App (`app/`)
 
@@ -24,6 +24,7 @@ Chạy `make check` ở thư mục gốc và sửa cho tới khi qua. Lệnh nà
 - Đọc to qua `src/lib/speak.ts` (thứ tự: giọng thật con đã thu → giọng con do máy tạo → giọng tự nhiên → giọng của máy). Khi phát giọng con do máy tạo phải hiện nhãn "giọng do máy tạo".
 - Màu, khoảng cách, font lấy từ `src/constants/theme.ts`; không viết mã màu rải rác trong component.
 - Đã cài sẵn: chụp/chọn ảnh, thu nhỏ ảnh, nhận dạng giọng nói, đọc văn bản thành giọng nói, thông báo (đẩy và nhắc giờ), SecureStore, AsyncStorage, haptics, Reanimated, Skia, linear gradient, glass effect, font Be Vietnam Pro.
+- Test của app nằm trong `app/tests/`, chạy bằng `npm test` (trình test có sẵn của Node, không thêm thư viện). Dùng cho phần xử lý trong `src/lib` không cần màn hình; phần điện thoại và máy chủ là bản giả trong `tests/support/`.
 - Chữ hiển thị cho người dùng viết bằng tiếng Việt.
 
 ## Backend (`backend/`)

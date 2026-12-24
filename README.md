@@ -214,7 +214,7 @@ Chạy ở thư mục gốc. Xem đầy đủ bằng `make help`.
 | `make backend` | Áp dụng migration rồi chạy API (SQLite), tự nạp lại khi sửa code |
 | `make backend-docker` | Chạy API kèm Postgres bằng Docker, giống môi trường thật |
 | `make app` | Chạy Metro |
-| `make check` | Lint, kiểm tra định dạng và test backend; typecheck và lint app |
+| `make check` | Lint, kiểm tra định dạng và test backend; typecheck, lint và test app |
 | `make test` | Chỉ chạy test backend |
 | `make test-postgres` | Chạy test backend trên Postgres thật (cần Docker) |
 | `make ios-sim` | Build và mở app trên simulator |
