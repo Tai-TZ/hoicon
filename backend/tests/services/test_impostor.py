@@ -5,7 +5,8 @@ import base64
 from sqlalchemy import update
 
 from src.db.models import Member
-from src.services.analysis.impostor import name_key
+from src.services.analysis.names import name_key, names_person
+from src.services.analysis.text import fold
 from tests.conftest import JPEG
 
 DOCTOR_PHONE = "0912345678"
@@ -78,3 +79,63 @@ async def test_new_number_claim_without_a_number_names_who_it_claims_to_be(clien
     event = await ask(client, family, text="Có người nhắn: Tài đây, con đổi số rồi, mẹ lưu số này nhé")
     assert event["risk"] == "red"
     assert event["answer"].startswith("Tin này xưng là Tài và báo đổi số. Hỏi Con chưa có số mới đó.")
+
+
+async def test_a_name_inside_an_ordinary_word_is_not_an_impostor(client, family):
+    """Con tên Tài, bác sĩ tên Minh: "tài khoản", "xác minh" có trong hầu hết tin lừa đảo, không phải là xưng tên."""
+    await add_contact(client, family, "Bác sĩ Minh", DOCTOR_PHONE, "bác sĩ")
+    await add_contact(client, family, "Cô Ngân", "0911222333", "hàng xóm")
+    text = (
+        "Số 0389777888 gọi, tự xưng công an, bảo mẹ dính vụ rửa tiền, "
+        "bắt chuyển tiền vào tài khoản ngân hàng để xác minh"
+    )
+    for sent in (text, text.upper(), fold(text)):
+        event = await ask(client, family, text=sent)
+        assert event["risk"] == "red", sent
+        assert "Xưng người quen, số lạ" not in event["signals"], sent
+        assert "xưng là" not in event["answer"], sent
+
+
+async def test_a_name_next_to_ordinary_words_is_still_found(client, family):
+    await add_contact(client, family, "Bác sĩ Minh", DOCTOR_PHONE, "bác sĩ")
+    text = "Số 0389777888 nhắn: Minh đây, cô gửi vào tài khoản này để xác minh lịch khám nhé"
+    event = await ask(client, family, text=text)
+    assert event["answer"].startswith("Tin này xưng là Bác sĩ Minh nhưng gửi từ số lạ")
+
+
+async def test_a_saved_office_is_matched_by_its_whole_name(client, family):
+    await add_contact(client, family, "Công an phường", "0243999888")
+    event = await ask(client, family, text="Số 0389777888 gọi, xưng là công an phường, bảo mẹ đọc mã")
+    assert event["call"] == {"name": "Công an phường", "phone": "0243999888"}
+
+
+def test_names_that_are_also_everyday_words():
+    for name, text in (
+        ("Tài", "chuyển vào tài khoản này"),
+        ("Bác Năm", "chuyển năm triệu trong năm nay"),
+        ("Bảo", "nó bảo mẹ chuyển tiền"),
+        ("Quý", "Kính gửi quý khách"),
+        ("Tiến", "chuyen tien ngay de nhan qua"),
+        ("Anh Thư", "mang chứng minh thư ra phường"),
+        ("Minh", "gửi về thành phố Hồ Chí Minh"),
+    ):
+        assert not names_person(name, text), (name, text)
+    for name, text in (
+        ("Tài", "Tài đây, con đổi số rồi"),
+        ("Tài", "tai day, chuyen vao tai khoan nay giup con"),
+        ("Bác Năm", "bác Năm nhắn là đổi số"),
+        ("Bảo", "con tên là Bảo, bạn của Hùng"),
+        ("Tiến", "Tien day, con doi so moi"),
+        ("Thu Hà", "thu hà đây ạ"),
+    ):
+        assert names_person(name, text), (name, text)
+
+
+async def test_asking_about_an_account_does_not_give_the_number_of_a_child_named_tai(client, family, container):
+    async with container.sessionmaker() as session:
+        await session.execute(update(Member).where(Member.id == family.child_member_id).values(phone="0901234567"))
+        await session.commit()
+    for text in ("Số tài khoản của mẹ là gì", "Tại sao điện thoại của mẹ không gọi được"):
+        assert (await ask(client, family, text=text))["call"] is None, text
+    for text in ("Số điện thoại của Tài là gì", "so dien thoai cua tai", "Cho mẹ số của Tai với"):
+        assert (await ask(client, family, text=text))["call"] == {"name": "Tài", "phone": "0901234567"}, text

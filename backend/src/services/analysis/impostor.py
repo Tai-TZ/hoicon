@@ -10,12 +10,9 @@ câu kiểu "đổi số", "số mới"). Nhắc tên người quen một mình 
 from dataclasses import dataclass
 
 from src.services.analysis.indicators import extract
-from src.services.analysis.text import Matcher, Text, any_match, fold, mentions
+from src.services.analysis.names import names_person
+from src.services.analysis.text import Matcher, Text, any_match
 
-# Lời xưng hô, chức danh đứng trước tên (đã bỏ dấu): "Bác sĩ Hùng" thì tìm chữ "Hùng".
-TITLE_WORDS = frozenset(
-    "bac si bs co chu di cau mo thim duong anh chi em ong ba con chau thay hang xom ban nha thuoc phong kham".split()
-)
 NEW_NUMBER = tuple(
     Matcher.compile(p)
     for p in (
@@ -48,22 +45,13 @@ class Impostor:
     strange_phone: str | None  # số lạ có trong tin, nếu có
 
 
-def name_key(name: str) -> str:
-    """Phần tên riêng để tìm trong tin. Tên toàn chức danh ("Chú Ba") thì tìm cả cụm."""
-    words = name.split()
-    kept = [w for w in words if fold(w) not in TITLE_WORDS]
-    return " ".join(kept or words)
-
-
 def find(text: str | None, people: list[Person], family_phones: frozenset[str]) -> Impostor | None:
     if not text or not people:
         return None
-    t = Text.of(text)
     strange = [i.value for i in extract(text) if i.kind == "phone" and i.value not in family_phones]
-    if not strange and not any_match(NEW_NUMBER, t):
+    if not strange and not any_match(NEW_NUMBER, Text.of(text)):
         return None
     for person in people:
-        key = name_key(person.name)
-        if key and mentions(key, t):
+        if names_person(person.name, text):
             return Impostor(person.name, person.phone, strange[0] if strange else None)
     return None

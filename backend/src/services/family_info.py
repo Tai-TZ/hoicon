@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.core.clock import VIETNAM, WEEKDAYS, utcnow
 from src.core.security import Cipher
 from src.db.models import Appointment, FamilyContact, Member
+from src.services.analysis.names import name_key, says_word
 from src.services.analysis.result import Analysis
 from src.services.analysis.text import fold
 from src.services.notes import GENERIC, tokens
@@ -123,7 +124,9 @@ def _match_contacts(text: str, ctx: FamilyContext) -> list[CallTarget]:
     exact, loose = [], []
     for name, relation, phone in people:
         name_words, relation_words = set(tokens(name)), set(tokens(relation))
-        if name_words and name_words <= asked:
+        # Tên một chữ thì phải là chữ đứng riêng: "số tài khoản" không phải là hỏi số của Tài.
+        key = name_key(name)
+        if name_words and name_words <= asked and (" " in key or says_word(key, text)):
             exact.append(CallTarget(name, phone))
         elif content and content <= name_words | relation_words:
             loose.append(CallTarget(f"{relation} {name}".strip(), phone))

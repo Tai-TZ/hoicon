@@ -15,7 +15,7 @@ def fold(text: str) -> str:
     return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
 
 
-def _phrase_regex(phrase: str) -> str:
+def phrase_regex(phrase: str) -> str:
     words = [re.escape(word) for word in phrase.split()]
     return r"(?<!\w)" + r"\s+".join(words) + r"(?!\w)"
 
@@ -31,11 +31,9 @@ class Matcher:
     def compile(cls, pattern: str) -> "Matcher":
         if pattern.startswith("re:"):
             return cls(re.compile(pattern[3:]), None)
-        marked = re.compile(_phrase_regex(lower(pattern)))
+        marked = re.compile(phrase_regex(lower(pattern)))
         # Mẫu nhiều chữ đủ dài để bỏ dấu không gây nhầm; mẫu một chữ thì chỉ khớp khi có dấu.
-        folded = (
-            re.compile(_phrase_regex(fold(pattern))) if " " in pattern.strip() or pattern == fold(pattern) else None
-        )
+        folded = re.compile(phrase_regex(fold(pattern))) if " " in pattern.strip() or pattern == fold(pattern) else None
         return cls(marked, folded)
 
     def search(self, text: "Text") -> bool:
@@ -55,9 +53,9 @@ class Text:
 def mentions(phrase: str, text: Text) -> bool:
     """Câu có nhắc tới cụm này (tên người). So đúng dấu; chỉ so không dấu khi cả câu được gõ không dấu,
     để tên "Lan" không khớp nhầm chữ "lần"."""
-    if re.search(_phrase_regex(lower(phrase)), text.lower):
+    if re.search(phrase_regex(lower(phrase)), text.lower):
         return True
-    return text.lower == text.folded and bool(re.search(_phrase_regex(fold(phrase)), text.folded))
+    return text.lower == text.folded and bool(re.search(phrase_regex(fold(phrase)), text.folded))
 
 
 def any_match(matchers: tuple[Matcher, ...], text: Text) -> bool:
