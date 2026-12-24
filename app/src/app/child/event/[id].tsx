@@ -17,7 +17,7 @@ import { Colors, FontSize, RiskTheme, Spacing } from '@/constants/theme';
 import { useTitles } from '@/hooks/use-titles';
 import { errorMessage, getEvent, markSeen } from '@/lib/api';
 import { clock, when } from '@/lib/format';
-import { askerLabel, type Titles } from '@/lib/honorific';
+import { askerLabel, callbackTo, type Titles } from '@/lib/honorific';
 import { useSession } from '@/lib/session';
 import { call } from '@/lib/speak';
 import type { AskEvent } from '@/types/api';
@@ -71,7 +71,9 @@ export default function EventDetail() {
   }
 
   const risk = RiskTheme[event.risk];
-  const parentPhone = t.parentPhone;
+  const callback = callbackTo(event.asked_by, t);
+  const urgent = event.risk === 'red';
+  const callButton = callback && <SmallButton label={`Gọi ${callback.label}`} icon="phone" tone="danger" onPress={() => call(callback.phone)} />;
   const prescription = event.prescription;
 
   return (
@@ -94,6 +96,8 @@ export default function EventDetail() {
           </Txt>
         )}
         <SignalChips signals={event.signals} />
+        {/* Tin Đỏ: việc đầu tiên là gọi, không bắt con cuộn tìm nút. */}
+        {urgent && callButton}
       </Card>
 
       {!!event.image_url && <EventPhoto event={event} height={380} fit="contain" />}
@@ -136,7 +140,7 @@ export default function EventDetail() {
       {/* Nhà nhiều con: ai lo việc này. */}
       {manyChildren && (event.risk === 'red' || event.needs_review) && <ClaimBox event={event} selfId={self?.id ?? null} t={t} onChange={setEvent} />}
       <ReplyBox event={event} t={t} />
-      {parentPhone && <SmallButton label={`Gọi ${t.parent}`} icon="phone" tone="danger" onPress={() => call(parentPhone)} />}
+      {!urgent && callButton}
 
       {(event.kind === 'prescription' || prescription) && (
         <Card>

@@ -53,17 +53,40 @@ export function titlesOf(family: Family | null, members: readonly Member[]): Tit
   };
 }
 
+/** Tên đã là cách gọi sẵn: "Bố", "Ông Tư". Nhà có cả bố và mẹ thì người thứ hai hay được ghi tên như vậy. */
+function hasOwnTitle(name: string): boolean {
+  const first = name.split(/\s+/)[0].toLocaleLowerCase('vi');
+  return (PARENT_TITLES as readonly string[]).includes(first);
+}
+
+/** Cách gọi một người bố mẹ, viết thường: "mẹ Lan" khi đã có tên riêng, "mẹ" hay "bố" khi tên chỉ là cách gọi. */
+function labelOfParent(name: string | null, t: Pick<Titles, 'parent'>): string {
+  const trimmed = name?.trim();
+  if (!trimmed) return t.parent;
+  return hasOwnTitle(trimmed) ? trimmed.charAt(0).toLocaleLowerCase('vi') + trimmed.slice(1) : `${t.parent} ${trimmed}`;
+}
+
 /** "mẹ Lan" khi đã có tên riêng, "mẹ" khi tên chỉ là cách gọi. */
 export function parentLabel(t: Pick<Titles, 'parent' | 'parentName'>): string {
-  const name = t.parentName?.trim();
-  return name && name.toLocaleLowerCase('vi') !== t.parent ? `${t.parent} ${name}` : t.parent;
+  return labelOfParent(t.parentName, t);
+}
+
+/**
+ * Gọi lại cho đúng người đã hỏi: nhà có cả bố và mẹ thì bố hỏi phải gọi bố. Người đó chưa có số (hoặc không rõ ai hỏi)
+ * thì gọi người bố mẹ đầu tiên có số, và nhãn nút nói rõ là ai.
+ */
+export function callbackTo(askedBy: string | null, t: Pick<Titles, 'parent' | 'parents'>): { label: string; phone: string } | null {
+  const withPhone = t.parents.filter((p) => p.phone);
+  const who = withPhone.find((p) => p.display_name === askedBy?.trim()) ?? withPhone[0];
+  if (!who?.phone) return null;
+  return { label: t.parents.length > 1 ? labelOfParent(who.display_name, t) : t.parent, phone: who.phone };
 }
 
 /** Ai đã hỏi, để hiện trên máy con: "Mẹ", "Mẹ Lan", hoặc tên người con khác (khi con tự thử). */
 export function askerLabel(askedBy: string | null, t: Pick<Titles, 'parent' | 'Parent' | 'parents'>): string {
   const name = askedBy?.trim();
   if (!name || name.toLocaleLowerCase('vi') === t.parent) return t.Parent;
-  return t.parents.some((p) => p.display_name === name) ? `${t.Parent} ${name}` : name;
+  return t.parents.some((p) => p.display_name === name) ? capitalize(labelOfParent(name, t)) : name;
 }
 
 /** Tên người con khi gia đình có nhiều con, để bố mẹ biết ai trả lời: "Con Minh". */

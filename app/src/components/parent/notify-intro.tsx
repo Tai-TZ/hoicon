@@ -50,10 +50,10 @@ export function NotifyIntro({ onAllow, onLater }: { onAllow: () => void; onLater
         </>
       }>
       <SonAvatar size={short ? 88 : 170} />
-      <Txt size={FontSize.title} weight="bold" center>
+      <Txt size={short ? FontSize.heading : FontSize.title} weight="bold" center>
         Cho máy báo tin
       </Txt>
-      <Txt size={FontSize.parentLarge} center>
+      <Txt size={short ? FontSize.parentBody : FontSize.parentLarge} center>
         Khi {t.child} trả lời, hoặc đến giờ uống thuốc, máy sẽ kêu và hiện lời nhắc cho {t.parent}.
       </Txt>
       <Txt size={FontSize.parentBody} color={Colors.textMuted} center>

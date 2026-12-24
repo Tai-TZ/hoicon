@@ -67,6 +67,17 @@ export function CheckinChips({ t, list, checkinTime, now }: { t: Titles; list: r
   );
 }
 
+/** Cho trình đọc màn hình: ngày mới nhất trước, bỏ các ngày trống ("Hôm nay: Khoẻ, 22/12: Hơi mệt"). */
+function spokenDays(days: readonly string[], byDay: ReadonlyMap<string, CheckinStatus>, today: string): string {
+  const answered = days.flatMap((day) => {
+    const status = byDay.get(day);
+    if (!status) return [];
+    const [, month, date] = day.split('-').map(Number);
+    return [`${day === today ? 'Hôm nay' : `${date}/${month}`}: ${CHECKIN_LABEL[status]}`];
+  });
+  return answered.length ? answered.reverse().join(', ') : `Chưa có ngày nào trong ${CHECKIN_DAYS} ngày qua`;
+}
+
 /** Dải 14 chấm cho mỗi người bố mẹ: mỗi ngày một chấm, cũ bên trái, hôm nay bên phải (viền mực). */
 export function CheckinStrip({ t, list, now }: { t: Titles; list: readonly Checkin[]; now: number }) {
   const { day: today } = vietnamNow(now);
@@ -75,7 +86,7 @@ export function CheckinStrip({ t, list, now }: { t: Titles; list: readonly Check
     <View style={styles.strip}>
       {t.parents.map((parent) => {
         const byDay = new Map(list.filter((c) => c.member_id === parent.id).map((c) => [c.day, c.status]));
-        const summary = days.map((d) => `${d}: ${byDay.has(d) ? CHECKIN_LABEL[byDay.get(d) as CheckinStatus] : 'không có'}`).join(', ');
+        const summary = spokenDays(days, byDay, today);
         return (
           <View key={parent.id} style={styles.parentRow} accessible accessibilityLabel={`${parent.display_name}. ${summary}`}>
             {t.parents.length > 1 && (

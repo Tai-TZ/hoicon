@@ -50,6 +50,8 @@ export function Page({
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
+          // Kéo xuống là cất bàn phím: ô nhiều dòng không có nút "Xong".
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={Colors.primary} /> : undefined}>
           {children}
         </ScrollView>

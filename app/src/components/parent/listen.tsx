@@ -149,7 +149,8 @@ export function ListenView({ onSend, onCancel }: { onSend: (text: string) => voi
         <Txt size={FontSize.parentBody} color={Colors.textMuted} center>
           {status}
         </Txt>
-        {!typing && <SonAvatar size={short ? 120 : 240} mood={listening ? 'listening' : 'idle'} />}
+        {/* Lời hướng dẫn mở Cài đặt dài: máy nhỏ nhường chỗ của hình cho chữ và nút. */}
+        {!typing && !(blocked && short) && <SonAvatar size={short ? 120 : 240} mood={listening ? 'listening' : 'idle'} />}
       </View>
 
       <TextInput

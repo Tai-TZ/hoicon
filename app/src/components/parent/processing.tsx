@@ -55,7 +55,7 @@ export function ProcessingView({
       ) : (
         !!text && (
           <View style={[frame, styles.quote]}>
-            <Txt size={FontSize.parentLarge} weight="semibold" numberOfLines={5}>
+            <Txt size={FontSize.parentLarge} weight="semibold" numberOfLines={short ? 2 : 5}>
               “{text}”
             </Txt>
           </View>

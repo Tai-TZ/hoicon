@@ -19,7 +19,7 @@ import { useStore } from '@/hooks/use-store';
 import { useTitles } from '@/hooks/use-titles';
 import { errorMessage, listEvents } from '@/lib/api';
 import { checkinStore, syncCheckins } from '@/lib/checkins';
-import { capitalize, parentLabel } from '@/lib/honorific';
+import { callbackTo, capitalize, parentLabel } from '@/lib/honorific';
 import { call } from '@/lib/speak';
 import type { AskEvent } from '@/types/api';
 
@@ -110,7 +110,7 @@ export default function AlertsTab() {
   const shown = filter === 'attention' ? attention : all;
   const unseenRed = attention.filter((e) => e.risk === 'red' && !e.seen_at).length;
   const unpaired = t.parents.filter((p) => !p.has_device);
-  const parentPhone = t.parentPhone;
+  const callback = callbackTo(null, t);
   const showCheckin = settings.checkin_enabled && t.parents.length > 0;
 
   return (
@@ -119,18 +119,18 @@ export default function AlertsTab() {
       refreshing={refreshing}
       onRefresh={refresh}
       header={
-        <View>
-          <TabHeader
-            title="Cảnh báo"
-            subtitle={parentLabel(t) === t.parent ? undefined : capitalize(parentLabel(t))}
-            right={parentPhone ? <SmallButton label={`Gọi ${t.parent}`} icon="phone" onPress={() => call(parentPhone)} /> : undefined}
-          />
-          <View style={styles.today}>
-            {showCheckin && checkins && <CheckinChips t={t} list={checkins} checkinTime={settings.checkin_time} now={now} />}
-            <SmallButton label="Bản tin" icon="calendar" tone="soft" onPress={() => router.push('/child/digest')} />
-          </View>
-        </View>
+        <TabHeader
+          title="Cảnh báo"
+          subtitle={parentLabel(t) === t.parent ? undefined : capitalize(parentLabel(t))}
+          right={callback ? <SmallButton label={`Gọi ${callback.label}`} icon="phone" onPress={() => call(callback.phone)} /> : undefined}
+        />
       }>
+      {/* Cuộn theo danh sách: để đứng yên thì máy nhỏ chỉ còn nửa màn hình cho cảnh báo. */}
+      <View style={styles.today}>
+        {showCheckin && checkins && <CheckinChips t={t} list={checkins} checkinTime={settings.checkin_time} now={now} />}
+        <SmallButton label="Bản tin" icon="calendar" tone="soft" onPress={() => router.push('/child/digest')} />
+      </View>
+
       <NotifyCard t={t} />
 
       {unpaired.length > 0 && (
@@ -223,7 +223,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.two,
-    paddingHorizontal: Spacing.three,
   },
   loading: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.five },
   filters: { flexDirection: 'row', gap: Spacing.two },
